@@ -1102,14 +1102,18 @@
     let recorded = false;
     Hub.on("button", (b) => {
       if (!b.down) return;
-      if (b.key === "A" && !game.running) { recorded = false; startGame(); }
+      if (tut) { if (b.key === "B") skipTutorial(); return; }
+      if (b.key === "A" && !game.running) {
+        recorded = false;
+        if (!tutorialDone) startTutorial(); else startGame();
+      }
       else if (b.key === "B" && game.finished) { recorded = true; resetGame(); }
     });
     Hub.on("form", (d) => {
       if (!game.finished || recorded) return;
       Hub.submitScore({ name: (d.values.name || "").trim() || "익명", score: game.score, clear: game.bossHp <= 0 });
-      recorded = true;
-      setLog("기록을 등록했습니다. 폰에서 A를 누르면 다시 도전합니다.");
+      recorded = true; tutorialDone = false;
+      setLog("기록을 등록했습니다. 다음 분은 폰에서 A를 누르면 연습부터 시작합니다.");
     });
     Hub.on("formSkip", () => { recorded = true; });
     Hub.on("activity", () => {});
@@ -1118,7 +1122,7 @@
     let padKey = "";
     setInterval(() => {
       if (game.running) Hub.activity();
-      const key = `${game.running}|${game.finished}|${recorded}`;
+      const key = `${game.running}|${game.finished}|${recorded}|${tut ? tut.step : '-'}`;
       if (key === padKey) return;
       padKey = key;
       if (game.finished && !recorded) {
@@ -1129,6 +1133,11 @@
           fields: [{ id: "name", label: "학번 이름", maxlength: 10 }],
           submit: "기록 등록", skip: "등록 없이 넘어가기"
         });
+      } else if (tut) {
+        Hub.setPad("camera", { title: "연습 중", hint: tut.step === 0
+          ? "팔을 옆으로 크게 휘둘러 보스를 3번 공격하세요. B를 누르면 연습을 건너뜁니다."
+          : tut.step === 1 ? "화면에 PARRY가 뜨는 순간 팔을 위로 흔들어 막으세요. B를 누르면 건너뜁니다."
+          : "곧 진짜 전투가 시작됩니다!" });
       } else if (game.running) {
         Hub.setPad("camera", { title: "전투 중", hint: "팔을 옆으로 크게 휘두르면 공격, 화면에 PARRY가 뜨면 팔을 위로 흔들어 막으세요." });
       } else {
@@ -1138,13 +1147,109 @@
       }
     }, 200);
 
+    /* ---------- 튜토리얼 ----------
+       1단계: 옆으로 휘둘러 공격 3번
+       2단계: PARRY 신호에 맞춰 위로 막기 2번 (실전보다 신호를 길게 줌)
+       3단계: 준비 완료 → 실전 시작 */
+    let tut = null, tutorialDone = false;
+    const TUT_SLASH = 3, TUT_PARRY = 2;
+    const realSlash = doSlash, realParry = doParry;
+
+    function tutSay(big, text, cls) {
+      ui.signal.textContent = big;
+      ui.signal.className = "signal on" + (cls ? " " + cls : "");
+      setLog(text);
+    }
+    function tutStep0() {
+      tut = { step: 0, slashes: 0, parries: 0, phase: "", t: 0, lastHit: 0 };
+      ui.state.textContent = "연습";
+      tutSay("연습 1 / 2", `팔을 옆으로 크게 휘둘러 보스를 공격하세요. (0 / ${TUT_SLASH})`);
+    }
+    async function startTutorial() {
+      const ok = await ensureCamera();
+      if (!ok) return;
+      resetGame();
+      tutStep0();
+    }
+    function endTutorial(msg) {
+      tut = null; tutorialDone = true;
+      ui.signal.className = "signal";
+      ui.stage.classList.remove("parry-ready");
+      ui.boss.classList.remove("attacking", "parry-ready");
+      resetGame();
+      startGame().then(() => { if (msg) setLog(msg); });
+    }
+    function skipTutorial() { endTutorial("연습을 건너뛰고 전투를 시작합니다."); }
+
+    function nextParryRound(t) {
+      // 1.4초 경고(WATCH) → 2.2초 동안 PARRY 신호 (실전보다 넉넉하게)
+      tut.phase = "watch"; tut.t = t;
+      ui.boss.classList.add("attacking"); ui.boss.classList.remove("parry-ready"); ui.stage.classList.remove("parry-ready");
+      tutSay("WATCH", `보스가 공격을 준비합니다. PARRY가 뜨면 팔을 위로 흔드세요. (${tut.parries} / ${TUT_PARRY})`, "danger");
+    }
+
+    doSlash = function () {
+      if (!tut) return realSlash();
+      const t = now();
+      if (tut.step !== 0 || t - tut.lastHit < 520) return;
+      tut.lastHit = t; tut.slashes += 1;
+      flash(ui.slashFx, "show");
+      if (tut.slashes < TUT_SLASH) {
+        tutSay("좋아요!", `공격 성공! 한 번 더 휘둘러 보세요. (${tut.slashes} / ${TUT_SLASH})`);
+      } else {
+        tut.step = 1;
+        tutSay("연습 2 / 2", "이번엔 막기 연습입니다. 보스가 공격할 때 PARRY 신호가 뜨면 팔을 위로 흔드세요.");
+        tut.phase = "wait"; tut.t = t + 1200;
+      }
+    };
+    doParry = function () {
+      if (!tut) return realParry();
+      const t = now();
+      if (tut.step !== 1 || t - tut.lastHit < 620) return;
+      tut.lastHit = t;
+      if (tut.phase === "parry") {
+        tut.parries += 1;
+        flash(ui.shieldFx, "show");
+        ui.boss.classList.remove("attacking", "parry-ready"); ui.stage.classList.remove("parry-ready");
+        if (tut.parries >= TUT_PARRY) {
+          tut.step = 2; tut.phase = "done"; tut.t = t;
+          tutSay("완벽해요!", "연습 끝! 3초 뒤 진짜 전투가 시작됩니다.");
+        } else {
+          tutSay("막았다!", `패링 성공! 한 번 더 해볼게요. (${tut.parries} / ${TUT_PARRY})`);
+          tut.phase = "wait"; tut.t = t + 1200;
+        }
+      } else if (tut.phase === "watch") {
+        setLog("조금 일러요. 화면에 PARRY가 뜰 때까지 기다렸다가 흔드세요.");
+      }
+    };
+
+    function updateTutorial(t) {
+      if (!tut) return;
+      Hub.activity();
+      if (tut.step === 1) {
+        if (tut.phase === "wait" && t >= tut.t) nextParryRound(t);
+        else if (tut.phase === "watch" && t - tut.t >= 1400) {
+          tut.phase = "parry"; tut.t = t;
+          ui.boss.classList.add("parry-ready"); ui.stage.classList.add("parry-ready");
+          tutSay("PARRY", "지금! 팔을 위로 흔드세요!", "parry");
+        } else if (tut.phase === "parry" && t - tut.t >= 2200) {
+          ui.boss.classList.remove("attacking", "parry-ready"); ui.stage.classList.remove("parry-ready");
+          tutSay("놓쳤어요", "괜찮아요, 다시 해볼게요. PARRY가 뜨면 팔을 위로 크게 흔드세요.", "danger");
+          tut.phase = "wait"; tut.t = t + 1400;
+        }
+      } else if (tut.step === 2 && t - tut.t >= 3000) {
+        endTutorial("전투 시작! 옆으로 휘둘러 공격하고, PARRY가 뜨면 위로 막으세요.");
+      }
+    }
+    (function tutLoop() { updateTutorial(now()); requestAnimationFrame(tutLoop); })();
+
     restoreSetup();
     updateRangeLabels();
     resetGame();
     loop();
     // 게임을 열자마자 카메라를 켜두고 준비 신호를 보냄
     ensureCamera().then((ok) => {
-      if (ok) setLog("준비 완료. 폰에서 A를 누르면 전투가 시작됩니다.");
+      if (ok) setLog("준비 완료. 폰에서 A를 누르면 연습부터 시작합니다.");
       Hub.ready();
     });
   </script>
