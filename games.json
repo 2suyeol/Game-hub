@@ -2,14 +2,14 @@
   {
     "id": "fruit",
     "title": "과일 자르기",
-    "desc": "폰을 칼처럼 휘둘러 과일을 자르세요. 폭탄은 피하고요.",
+    "desc": "조이콘을 칼처럼 휘둘러 과일을 자르세요. 폭탄은 피하고요.",
     "path": "games/fruit/index.html",
     "input": "controller",
     "mode": "sdk",
     "pad": "motion",
     "emoji": "🍉",
     "color": "#F25F5C",
-    "padHint": "화면 가운데를 겨누고 조준 맞추기를 누르세요."
+    "padHint": "화면 가운데를 겨누고 X를 누르세요."
   },
   {
     "id": "rhythm",
@@ -38,13 +38,25 @@
   {
     "id": "orbit",
     "title": "오빗 디펜스",
-    "desc": "폰으로 조준해 태양계를 순항하는 함대를 60초 동안 지키세요. 3D 우주 방어전입니다.",
+    "desc": "조이콘으로 조준해 태양계를 순항하는 함대를 60초 동안 지키세요. 3D 우주 방어전입니다.",
     "path": "games/orbit/index.html",
     "input": "controller",
     "mode": "sdk",
     "pad": "motion",
     "emoji": "🚀",
     "color": "#8BE36A",
-    "padHint": "폰 위쪽 끝을 화면 가운데로 향하고 조준 맞추기를 누른 뒤, A로 출격하세요."
+    "padHint": "어깨 버튼 쪽을 화면 가운데로 향하고 X로 조준을 맞춘 뒤, A로 출격하세요."
+  },
+  {
+    "id": "voidlane",
+    "title": "공허항로",
+    "desc": "탄막을 피하고 결정을 모아 기체를 키우세요. 보스 흑등대를 격파하는 횡스크롤 슈팅입니다.",
+    "path": "games/voidlane/index.html",
+    "input": "controller",
+    "mode": "sdk",
+    "pad": "dpad",
+    "emoji": "🛸",
+    "color": "#3FD8FF",
+    "padHint": "조이콘 한 쪽은 가로로 눕혀 쥐세요. 조작은 화면 안내를 따라 하면 됩니다."
   }
 ]

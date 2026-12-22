@@ -3,21 +3,21 @@
  *
  *   <script src="../../hub-sdk.js"></script>
  *
- *   Hub.on('pointer', ({x, y, speed}) => {})   // 폰 조준 위치 (0~1), 휘두르는 속도 (화면 비율/초)
+ *   Hub.on('pointer', ({x, y, speed}) => {})   // 조이콘 조준 위치 (0~1), 휘두르는 속도 (화면 비율/초)
  *   Hub.on('button',  ({key, down}) => {})     // key: 'A' 'B' 'UP' 'DOWN' 'LEFT' 'RIGHT'
- *   Hub.on('motion',  ({a, b, g}) => {})       // 폰 기울기 원본 값 (도)
+ *   Hub.on('motion',  ({a, b, g}) => {})       // 조이콘 방향 (도). a 좌우, b 상하, g는 항상 0
  *   Hub.on('exit',    () => {})                // 홈으로 나가기 직전
- *   Hub.on('calibrate', ({a, b}) => {})        // 폰에서 조준 맞추기를 눌렀을 때의 기울기
- *   Hub.on('controller', ({connected}) => {})  // 폰 연결이 끊기거나 다시 붙었을 때
- *   Hub.on('hello', ({connected}) => {})       // 게임이 열린 직후, 폰 연결 여부
- *   Hub.on('form', ({values}) => {})           // 폰 입력칸에 적어 보낸 값 {id: 값}
- *   Hub.on('formSkip', () => {})               // 폰에서 입력 없이 넘어가기
+ *   Hub.on('calibrate', ({a, b}) => {})        // X로 조준을 맞췄을 때의 기울기
+ *   Hub.on('controller', ({connected}) => {})  // 조이콘 연결이 끊기거나 다시 붙었을 때
+ *   Hub.on('hello', ({connected}) => {})       // 게임이 열린 직후, 조이콘 연결 여부
+ *   Hub.on('form', ({values}) => {})           // 큰 화면 입력칸에 적은 값 {id: 값}
+ *   Hub.on('formSkip', () => {})               // 입력 없이 넘어가기
  *
  *   Hub.ready()                 // 로딩이 끝나면 꼭 호출 (로딩 화면이 걷힘)
  *   Hub.exit()                  // 게임이 스스로 홈으로 돌아갈 때
  *   Hub.submitScore({name, score})
  *   Hub.activity()              // 카메라 게임 등에서 "아직 누가 하고 있음"을 알림
- *   Hub.setPad('dpad', '안내 문구')   // 게임 도중 폰 화면 바꾸기: home | dpad | motion | camera | form
+ *   Hub.setPad('dpad', '안내 문구')   // 게임 도중 화면 아래 안내 바꾸기
  *   Hub.setPad('motion', { title, hint })
  *   Hub.setPad('form', { title, hint, big, fields:[{id, label, inputmode, maxlength}], submit, skip })
  *
@@ -73,7 +73,7 @@
   }
   window.addEventListener('pagehide', stopCameras);
 
-  // 개발 모드: 폰 없이 마우스와 키보드로 테스트
+  // 개발 모드: 조이콘 없이 마우스와 키보드로 테스트
   if (!inHub){
     let last = null;
     addEventListener('mousemove', e => {

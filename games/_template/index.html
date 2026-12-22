@@ -22,7 +22,7 @@ addEventListener('resize', resize); resize();
 
 let x = .5, y = .5, color = '#FFC857';
 
-// 3. 입력 받기 — 폰이든 개발 모드의 마우스든 똑같이 들어옴
+// 3. 입력 받기 — 조이콘이든 개발 모드의 마우스든 똑같이 들어옴
 Hub.on('pointer', p => { x = p.x; y = p.y; });
 Hub.on('button', b => {
   if (b.key === 'A' && b.down) color = color === '#FFC857' ? '#6FD6C1' : '#FFC857';

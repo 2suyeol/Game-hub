@@ -1556,7 +1556,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* =========================================================
-   게임 센터 연결 — 폰은 리모컨 역할 (A 시작, 결과 입력)
+   게임 센터 연결 — 조이콘은 리모컨 역할 (A 시작, 결과 입력)
    ========================================================= */
 function saveResult(name){
   const n = (name||'').trim() || '익명';
@@ -1589,7 +1589,7 @@ Hub.on('exit', () => {
   try{ S.actx && S.actx.close(); }catch(e){}
 });
 
-// 화면이 바뀔 때마다 폰 안내를 맞춰줌
+// 화면이 바뀔 때마다 화면 안내를 맞춰줌
 let padKey='';
 setInterval(() => {
   const key = S.screen + '|' + $('startBtn').disabled + '|' + !!S.landmarker;

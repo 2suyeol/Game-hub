@@ -1,7 +1,7 @@
 "use strict";
 /* 게임 센터용 화면 스크립트 (원래 display.js에서 서버·QR 연결 부분을 게임 센터 입력으로 바꿈)
-   조준: 게임 센터가 보내는 폰 기울기 원본 값을 원래 motion.js의 행렬 계산으로 변환
-   발사: 폰 A 버튼 / 일시정지: 폰 B 짧게 / 홈: B 길게 (게임 센터가 처리) */
+   조준: 게임 센터가 보내는 조이콘 방향 값을 원래 motion.js의 행렬 계산으로 변환
+   발사: A / 일시정지: B / 홈: + 길게 (게임 센터가 처리) */
 const $=id=>document.getElementById(id);
 const game=new OrbitGame();
 const view=new OrbitView($("gameCanvas"));
@@ -50,7 +50,7 @@ function updatePad(force){
   }else if(game.phase==="paused"){
     Hub.setPad("motion",{title:"일시정지",hint:"B를 누르면 이어서 진행합니다."});
   }else{
-    Hub.setPad("motion",{title:"오빗 디펜스",hint:"폰 위쪽 끝을 화면 가운데로 향하고 조준 맞추기를 누른 뒤, A로 출격하세요."});
+    Hub.setPad("motion",{title:"오빗 디펜스",hint:"어깨 버튼 쪽을 화면 가운데로 향하고 X로 조준을 맞춘 뒤, A로 출격하세요."});
   }
 }
 
@@ -71,21 +71,21 @@ function gameUi(){
   if(game.phase==="ready"){
     $("gameEyebrow").textContent="IMMERSIVE 3D / FORWARD DEFENSE";$("gameTitle").textContent="전방을 지켜라.";
     $("gameHelp").textContent="태양계를 순항하는 함대를 지켜주세요. 60초 동안 전방의 적을 격추하고, 적이 기체에 닿기 전에 막으세요.";
-    $("startGame").textContent=active?"출격 · 60초":"폰을 움직여 조준을 시작하세요";
-    $("gameTip").textContent="폰에서 조준 맞추기를 누른 뒤 A로 출격 · 적을 겨누면 자동으로 발사합니다.";
+    $("startGame").textContent=active?"출격 · 60초":"조이콘을 움직여 조준을 시작하세요";
+    $("gameTip").textContent="X로 조준을 맞춘 뒤 A로 출격 · 적을 겨누면 자동으로 발사합니다.";
   }else if(game.phase==="paused"){
     $("gameEyebrow").textContent="MISSION PAUSED";$("gameTitle").textContent="잠시 대기.";
     $("gameHelp").textContent=game.pauseReason;
-    $("startGame").textContent=active?"계속하기":"폰 조준을 기다리는 중";
+    $("startGame").textContent=active?"계속하기":"조준을 기다리는 중";
     $("gameTip").textContent="시간과 적의 움직임은 멈춰 있습니다.";
   }else if(game.phase==="over"){
     $("gameEyebrow").textContent=game.reason==="time"?"MISSION COMPLETE":"BASE SIGNAL LOST";
     $("gameTitle").textContent=game.reason==="time"?"방어 성공!":"다시 도전!";
-    $("gameHelp").textContent=recorded?"폰에서 A를 누르면 다시 출격합니다.":"폰에서 이름을 적어 기록을 남겨주세요.";
+    $("gameHelp").textContent=recorded?"A를 누르면 다시 출격합니다.":"이름을 적어 기록을 남겨주세요.";
     $("finalScore").textContent=game.score.toLocaleString("ko-KR");$("finalKills").textContent=game.kills;
     $("finalAccuracy").textContent=(game.shots?Math.round(game.hits/game.shots*100):0)+"%";$("finalCombo").textContent=game.bestCombo;
     $("startGame").textContent="다시 출격";
-    $("gameTip").textContent="폰의 A를 뗐다가 다시 누르면 재시작합니다.";
+    $("gameTip").textContent="A를 뗐다가 다시 누르면 재시작합니다.";
   }
 }
 
@@ -101,10 +101,10 @@ function animate(now){
     $("aim").style.top=(Math.max(.04,Math.min(.96,shown.y))*100)+"%";
     $("aim").classList.toggle("is-outside",!SpaceMath.validPoint(shown));
     $("xValue").textContent=(shown.x*100).toFixed(1);$("yValue").textContent=(shown.y*100).toFixed(1);
-    $("statusText").textContent=shown.x<0||shown.x>1||shown.y<0||shown.y>1?"화면 밖을 향하고 있습니다 · 폰에서 조준 맞추기를 눌러보세요":autoFire?"3D 조준 연결됨 · 적을 겨누면 자동 사격 · A로도 발사":"3D 조준 연결됨 · A를 길게 눌러 연사";
+    $("statusText").textContent=shown.x<0||shown.x>1||shown.y<0||shown.y>1?"화면 밖을 향하고 있습니다 · X를 눌러 조준을 맞춰보세요":autoFire?"3D 조준 연결됨 · 적을 겨누면 자동 사격 · A로도 발사":"3D 조준 연결됨 · A를 길게 눌러 연사";
   }else{
     $("xValue").textContent="—";$("yValue").textContent="—";
-    $("statusText").textContent=connected?"폰을 움직이면 조준이 시작됩니다":"폰 연결이 끊겼습니다 · 다시 연결하면 이어집니다";
+    $("statusText").textContent=connected?"조이콘을 움직이면 조준이 시작됩니다":"조이콘 연결이 끊겼습니다 · 다시 연결하면 이어집니다";
   }
   // 게임 센터 밖(개발 모드)에서 쓰던 일시정지 상태가 남지 않게, 게임이 끝나면 해제
   if(!["playing","countdown","paused"].includes(game.phase))manualPaused=false;
@@ -117,7 +117,7 @@ function animate(now){
   // 기록 입력 중에는 A로 재시작되지 않도록 발사 입력을 막음
   const holdForForm=game.phase==="over"&&!recorded;
   const events=game.tick(dt,{active,point:shown,firing:holdForForm?false:isFiring,freshAim,autoFire,fireCount:holdForForm?game.lastFireCount:fireCount,controllerVersion,aspect:rect.width/rect.height,blocked,
-    blockReason:view.available===false?"3D 그래픽 연결을 복구하는 중입니다.":manualPaused?"폰에서 B를 누르면 이어서 진행합니다.":"폰 조준을 기다리는 중입니다. 폰을 움직이면 자동으로 이어집니다."});
+    blockReason:view.available===false?"3D 그래픽 연결을 복구하는 중입니다.":manualPaused?"B를 누르면 이어서 진행합니다.":"조준을 기다리는 중입니다. 조이콘을 움직이면 자동으로 이어집니다."});
   if(before!=="over"&&game.phase==="over")recorded=false;   // 새로 끝난 판
   if(game.phase==="countdown"&&before!=="countdown"&&before!=="paused")view.clearEffects();
   view.accept(events);

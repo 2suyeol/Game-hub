@@ -46,7 +46,7 @@
       this.lastFireCount=count;this.lastFiring=!!input.firing;
       if((this.phase==='ready'||this.phase==='over')&&pressed&&!blocked) this.start();
       if(['playing','countdown'].includes(this.phase)&&(!active||blocked)){
-        this.phase='paused';this.pauseReason=input.blockReason||'휴대폰 연결을 확인해주세요';this.events.push({type:'pause'});
+        this.phase='paused';this.pauseReason=input.blockReason||'조이콘 연결을 확인해주세요';this.events.push({type:'pause'});
       }
       if(this.phase==='paused'&&active&&!blocked){this.phase='countdown';this.countdown=2;}
       if(this.phase==='countdown'){

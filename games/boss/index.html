@@ -1084,7 +1084,7 @@
     });
 
     /* ---------- 게임 센터 연결 ----------
-       폰은 리모컨 역할: A 전투 시작, 끝나면 폰에서 이름을 적어 기록 등록 */
+       조이콘은 리모컨 역할: A 전투 시작, 끝나면 이름을 적어 기록 등록 */
     const SETUP_KEY = "bossparry_setup";
     function saveSetup() {
       try { localStorage.setItem(SETUP_KEY, JSON.stringify({ slash: slashSense.value, parry: parrySense.value, speed: speed.value })); } catch (e) {}
@@ -1113,12 +1113,12 @@
       if (!game.finished || recorded) return;
       Hub.submitScore({ name: (d.values.name || "").trim() || "익명", score: game.score, clear: game.bossHp <= 0 });
       recorded = true; tutorialDone = false;
-      setLog("기록을 등록했습니다. 다음 분은 폰에서 A를 누르면 연습부터 시작합니다.");
+      setLog("기록을 등록했습니다. 다음 분은 A를 누르면 연습부터 시작합니다.");
     });
     Hub.on("formSkip", () => { recorded = true; });
     Hub.on("activity", () => {});
 
-    // 상태가 바뀔 때마다 폰 안내를 맞춰줌
+    // 상태가 바뀔 때마다 화면 안내를 맞춰줌
     let padKey = "";
     setInterval(() => {
       if (game.running) Hub.activity();
@@ -1249,7 +1249,7 @@
     loop();
     // 게임을 열자마자 카메라를 켜두고 준비 신호를 보냄
     ensureCamera().then((ok) => {
-      if (ok) setLog("준비 완료. 폰에서 A를 누르면 연습부터 시작합니다.");
+      if (ok) setLog("준비 완료. A를 누르면 연습부터 시작합니다.");
       Hub.ready();
     });
   </script>
