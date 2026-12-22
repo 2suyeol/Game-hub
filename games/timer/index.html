@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딱 맞춰 초</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* 숫자가 보일 때는 불이 켜진 노란 방, 숨으면 불 꺼진 방 */
+:root{--ink:#172033;--lamp:#FFC857;--coral:#D8403D;--font:'Jua','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{--fg:var(--ink);background:var(--lamp);color:var(--fg);font-family:var(--font);
+  display:grid;grid-template-rows:auto 1fr auto;padding:4vh 5vw;text-align:center;user-select:none;-webkit-user-select:none}
+body.dark{--fg:#F5F1E6;background:#0b0e16}
+#top{display:flex;justify-content:space-between;align-items:center;font-size:3.4vmin;min-height:5vmin}
+#dots{display:flex;gap:1.4vmin}
+#dots i{width:2.4vmin;height:2.4vmin;border-radius:50%;border:.4vmin solid var(--fg)}
+#dots i.done{background:var(--fg)}
+#dots i.now{background:var(--coral);border-color:var(--coral)}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;min-height:0}
+h1{font-weight:400;font-size:13vmin;line-height:1.1}
+#sub{font-size:4vmin;line-height:1.45;max-width:26em;white-space:pre-line}
+#num{font-size:30vmin;line-height:1;display:flex;justify-content:center}
+#num span{display:inline-block;width:.62em;text-align:center}
+#num span.pt{width:.32em}
+#num.small{font-size:20vmin}
+#gain{font-size:6vmin}
+#list{font-size:3.6vmin;width:min(90vw,22em)}
+#list div{display:flex;gap:1em;padding:.32em .7em;border-radius:.5em}
+#list div span:nth-child(2){flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list div.me{background:var(--ink);color:var(--lamp)}
+#foot{font-size:3.8vmin;min-height:5vmin}
+#foot b{font-weight:400;display:inline-block;background:var(--fg);color:var(--lamp);border-radius:.4em;padding:.05em .5em;margin-right:.3em}
+body.dark #foot b{color:#0b0e16}
+</style>
+<script src="../../hub-sdk.js"></script>
+</head>
+<body>
+<div id="top"><span id="round"></span><div id="dots"></div><span id="total"></span></div>
+<main>
+  <h1 id="title"></h1>
+  <div id="num" hidden></div>
+  <div id="gain" hidden></div>
+  <p id="sub"></p>
+  <div id="list" hidden></div>
+</main>
+<div id="foot"></div>
+<script>
+/* ---------- 라운드 설정: 여기만 고치면 난이도를 바꿀 수 있음 ----------
+   targets: 이 중 하나가 목표 초로 뽑힘 (앞사람 박자를 외워도 소용없게)
+   show(t): 지금 숫자가 보이는지, face(t): 화면에 보여줄 초 (없으면 실제 초) */
+const ROUNDS = [
+  { name: '몸풀기', rule: '숫자가 끝까지 보입니다.', targets: [4, 5, 6], show: () => true },
+  { name: '사라지는 숫자', rule: '3초가 지나면 숫자가 사라집니다.', targets: [6, 7, 8], show: t => t < 3 },
+  { name: '깜빡이는 숫자', rule: '2초 뒤부터는 숫자가 아주 잠깐씩만 보입니다.', targets: [8, 8.5, 9],
+    show: (t, g) => t < 2 || g.blinks.some(b => t >= b && t < b + .3) },
+  { name: '거짓말 시계', rule: '2초가 지나면 가짜 숫자가 나옵니다.\n숫자를 믿지 마세요.', targets: [7, 7.5, 8.5],
+    show: () => true, face: (t, g) => t < 2 ? t : Math.max(0, t + Math.sin((t - 2) * g.wave) * 2.2 + (t - 2) * g.drift) },
+  { name: '불 꺼진 방', rule: '처음부터 아무것도 보이지 않습니다.', targets: [9, 10, 11], show: () => false }
+];
+const PERFECT = .05, ZERO = 1.5, BONUS = 500, GIVE_UP = 5;   // 완벽 판정, 0점이 되는 오차, 완벽 보너스, 목표를 이만큼 넘기면 자동 종료 (초)
+const RANK_KEY = 'timer_rank';
+
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const fmt = s => s.toFixed(2);
+let scene = 'menu', since = performance.now(), idx = 0, total = 0, perfects = 0, target = 0, startAt = 0, g = null, mine = null;
+
+/* ---------- 소리 (숫자가 숨은 뒤에는 힌트가 될 소리를 내지 않음) ---------- */
+let AC = null;
+function beep(freq, dur = .12, delay = 0){
+  try{
+    AC = AC || new AudioContext(); if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), v = AC.createGain(), t = AC.currentTime + delay;
+    o.type = 'triangle'; o.frequency.value = freq;
+    v.gain.setValueAtTime(.25, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t + dur);
+  }catch(e){}
+}
+
+/* ---------- 화면 ---------- */
+let shown = '';
+function setNum(text, small){
+  $('num').hidden = text === null; $('num').classList.toggle('small', !!small);
+  if (text === null || text === shown) return;
+  shown = text; $('num').innerHTML = [...text].map(c => `<span${c === '.' ? ' class="pt"' : ''}>${c}</span>`).join('');
+}
+function foot(key, text){ $('foot').textContent = ''; if (key){ const b = document.createElement('b'); b.textContent = key; $('foot').append(b); } $('foot').append(text); }
+function view({ title = '', sub = '', num = null, small = false, gain = '', dark = false }){
+  document.body.classList.toggle('dark', dark);
+  $('title').textContent = title; $('title').hidden = !title;
+  $('sub').textContent = sub; $('sub').hidden = !sub;
+  $('gain').textContent = gain; $('gain').hidden = !gain;
+  $('list').hidden = true; setNum(num, small);
+  const playing = ['ready', 'run', 'judge'].includes(scene);
+  $('round').textContent = playing ? `${idx + 1}라운드` : '';
+  $('total').textContent = playing ? `${total.toLocaleString()}점` : '';
+  $('dots').innerHTML = playing ? ROUNDS.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'now' : ''}"></i>`).join('') : '';
+}
+function go(next){ scene = next; since = performance.now(); }
+
+function loadRank(){ try{ return JSON.parse(localStorage.getItem(RANK_KEY)) || []; }catch(e){ return []; } }
+function drawRank(){
+  const all = loadRank().sort((a, b) => b.score - a.score || a.at - b.at), box = $('list');
+  box.innerHTML = ''; box.hidden = !all.length;
+  all.slice(0, 5).forEach((r, i) => {
+    const row = document.createElement('div'); if (mine && r.at === mine.at) row.className = 'me';
+    [i + 1, r.name, r.score.toLocaleString()].forEach(v => { const s = document.createElement('span'); s.textContent = v; row.append(s); });
+    box.append(row);
+  });
+  return mine ? all.findIndex(r => r.at === mine.at) + 1 : 0;
+}
+
+function menu(){
+  go('menu'); mine = null;
+  view({ title: '딱 맞춰 초', sub: '목표 시간에 딱 맞춰 멈추세요.\n라운드가 갈수록 숫자를 믿을 수 없게 됩니다.' });
+  drawRank(); foot('A', '시작');
+  Hub.setPad('dpad');   // 안내는 이 게임 화면에 있으므로 비움
+}
+function ready(){
+  go('ready'); const r = ROUNDS[idx];
+  target = pick(r.targets);
+  view({ title: r.name, num: fmt(target), small: true, sub: r.rule, dark: idx === ROUNDS.length - 1 });
+  foot('A', '누르면 바로 시계가 갑니다');
+}
+function run(at){
+  go('run'); startAt = at;
+  g = { wave: 1.3 + Math.random(), drift: pick([-.35, .35]), blinks: [] };
+  for (let t = 3 + Math.random(); t < target + GIVE_UP; t += 1.4 + Math.random() * 1.4) g.blinks.push(t);
+  view({ sub: `목표 ${fmt(target)}초`, num: '0.00' });
+  foot('A', '멈추기'); beep(660); tick(at);
+}
+function tick(now){
+  const t = Math.max(0, (now - startAt) / 1000), r = ROUNDS[idx], on = r.show(t, g);
+  document.body.classList.toggle('dark', !on);
+  setNum(on ? fmt(r.face ? r.face(t, g) : t) : '?.??');
+  if (t > target + GIVE_UP) stop(now, true);
+}
+function stop(at, late){
+  const t = Math.round((at - startAt) / 10) / 100;          // 화면에 보이는 소수 둘째 자리로 판정
+  const diff = Math.round((t - target) * 100) / 100, err = Math.abs(diff), perfect = err <= PERFECT;
+  const gain = late ? 0 : Math.round(1000 * Math.max(0, 1 - err / ZERO) ** 2) + (perfect ? BONUS : 0);
+  total += gain; if (perfect) perfects++;
+  go('judge');
+  view({
+    title: late ? '너무 늦었어요' : perfect ? '완벽해요!' : err <= .2 ? '아주 가까워요!' : err <= .6 ? '아깝네요' : diff < 0 ? '너무 빨랐어요' : '너무 느렸어요',
+    num: fmt(t), small: true, gain: `+${gain.toLocaleString()}점`,
+    sub: `목표 ${fmt(target)}초` + (diff ? `, ${fmt(err)}초 ${diff < 0 ? '빨랐습니다' : '늦었습니다'}` : ', 오차 없음')
+  });
+  foot('A', idx < ROUNDS.length - 1 ? '다음 라운드' : '결과 보기');
+  if (perfect) [784, 988, 1318].forEach((f, i) => beep(f, .2, i * .09)); else beep(gain ? 520 : 200, .2);
+}
+function finish(){
+  go('entry');
+  view({ title: `${total.toLocaleString()}점`, sub: `완벽 ${perfects}번` });
+  foot('', '');
+  if (!Hub.inHub){ rank(); return; }                         // 따로 열었을 때는 입력칸이 없음
+  Hub.setPad('form', {
+    title: '기록을 남기시겠어요?', big: total.toLocaleString() + '점', hint: `완벽 ${perfects}번`,
+    fields: [{ id: 'name', label: '학번 이름', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기'
+  });
+}
+function save(name){
+  mine = { name: (name || '').trim() || '익명', score: total, at: Date.now() };
+  try{ localStorage.setItem(RANK_KEY, JSON.stringify([...loadRank(), mine].sort((a, b) => b.score - a.score).slice(0, 300))); }catch(e){}
+  Hub.submitScore({ name: mine.name, score: total, perfects });
+}
+function rank(){
+  go('rank');
+  view({ title: `${total.toLocaleString()}점` });
+  const n = drawRank();
+  if (n){ $('sub').hidden = false; $('sub').textContent = `${mine.name} 님은 ${n}위입니다.`; }
+  foot('A', '처음으로');
+  Hub.setPad('dpad');   // 안내는 이 게임 화면에 있으므로 비움
+}
+
+/* ---------- 입력 ---------- */
+function press(){
+  const now = performance.now();
+  if (now - since < (scene === 'run' ? 250 : 400)) return;   // 연달아 눌려 화면이 넘어가는 것을 막음
+  if (scene === 'menu'){ idx = total = perfects = 0; beep(520); ready(); }
+  else if (scene === 'ready') run(now);
+  else if (scene === 'run') stop(now, false);
+  else if (scene === 'judge'){ if (++idx < ROUNDS.length) ready(); else { idx = ROUNDS.length - 1; finish(); } }
+  else if (scene === 'rank') menu();
+}
+Hub.on('button', b => { if (b.key === 'A' && b.down) press(); });
+Hub.on('form', d => { if (scene === 'entry'){ save(d.values.name); rank(); } });
+Hub.on('formSkip', () => { if (scene === 'entry') rank(); });
+Hub.on('exit', () => { scene = 'exit'; try{ AC && AC.close(); }catch(e){} });
+
+// 게임 센터 안에서도 키보드와 마우스로 할 수 있게 (밖에서는 SDK 개발 모드가 처리)
+if (Hub.inHub){
+  addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.code === 'Escape') Hub.exit();
+    else if (['Space', 'Enter', 'KeyZ'].includes(e.code)){ e.preventDefault(); Hub.activity(); press(); }
+  });
+  addEventListener('mousedown', () => { Hub.activity(); press(); });
+  window.focus();
+}
+
+(function loop(now){
+  if (scene === 'run') tick(performance.now());
+  requestAnimationFrame(loop);
+})();
+menu();
+Hub.ready();
+</script>
+</body>
+</html>

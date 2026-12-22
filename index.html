@@ -64,6 +64,11 @@ main{display:flex;flex-direction:column;justify-content:center;align-items:cente
 .app.sel .label{color:#fff}
 .app:not(.sel) .icon{filter:saturate(.75) brightness(.85)}
 .app:not(.sel) .label{color:rgba(245,241,230,.6)}
+/* 게임이 6개 이상이면 아이콘을 줄여 한 줄에 더 많이 */
+@media (min-width:901px){
+  #grid.many{grid-template-columns:repeat(auto-fit,150px);gap:28px}
+  #grid.many .icon{width:116px;height:116px;font-size:58px}
+}
 #detail{min-height:132px;text-align:center;max-width:40em}
 .chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .chip{padding:7px 16px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);font-size:16px;color:rgba(245,241,230,.82)}
@@ -240,6 +245,7 @@ async function loadGames(){
 
 function renderGrid(){
   const grid = $('#grid'); grid.innerHTML = '';
+  grid.classList.toggle('many', games.length > 5);
   games.forEach((g, i) => {
     const b = document.createElement('button');
     b.className = 'app'; b.type = 'button'; b.setAttribute('role', 'option');

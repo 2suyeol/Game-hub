@@ -58,5 +58,17 @@
     "emoji": "🛸",
     "color": "#3FD8FF",
     "padHint": "조이콘 한 쪽은 가로로 눕혀 쥐세요. 조작은 화면 안내를 따라 하면 됩니다."
+  },
+  {
+    "id": "timer",
+    "title": "딱 맞춰 초",
+    "desc": "목표 시간에 딱 맞춰 멈추세요. 갈수록 숫자가 안 보입니다.",
+    "path": "games/timer/index.html",
+    "input": "controller",
+    "mode": "sdk",
+    "pad": "dpad",
+    "emoji": "⏱️",
+    "color": "#FFC857",
+    "padHint": "A 버튼 하나로 합니다."
   }
 ]
