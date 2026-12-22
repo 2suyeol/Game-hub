@@ -67,6 +67,7 @@ open -na "Google Chrome" --args --kiosk --autoplay-policy=no-user-gesture-requir
 | 홈으로 (길게) | + | − |
 
 공허항로는 조이콘 한 쪽을 가로로 눕혀 쥐거나 양쪽을 함께 씁니다. 버튼은 게임 안의 튜토리얼이 알려줍니다.
+오빗 디펜스는 노트북만으로도 할 수 있습니다. 마우스나 방향키로 겨누고, 클릭이나 스페이스로 출격·발사, X로 일시정지, Esc로 홈에 돌아갑니다.
 컨트롤러 게임은 90초 동안 입력이 없으면 자동으로 홈으로 돌아갑니다.
 
 진행자는 노트북 키보드의 방향키와 Enter로 고르고, Esc로 홈에 돌아올 수 있습니다.
@@ -97,6 +98,7 @@ open -na "Google Chrome" --args --kiosk --autoplay-policy=no-user-gesture-requir
 | `input` | `controller` (조이콘으로 조작) 또는 `camera` (카메라로 조작) |
 | `mode` | `sdk` (hub-sdk.js로 입력을 받는 게임) 또는 `compat` (마우스·키보드 게임을 그대로 넣을 때) |
 | `pad` | 조작 방식. `motion` (조준+A/B), `dpad` (방향+A/B), `camera` (A/B만) |
+| `laptop` | `true`면 홈 화면에 마우스로도 할 수 있다고 표시합니다 (선택) |
 | `icon` | 아이콘 이미지 경로 (선택). 없으면 `emoji`와 `color`로 그려집니다 |
 | `map` | `compat` 게임에서 조이콘 버튼을 어떤 키로 바꿀지. 예: `{"A": "Space", "B": "Escape"}`. `"click"`은 마우스 클릭 |
 

@@ -49,6 +49,7 @@
       input.addEventListener('keydown', e => {
         e.stopPropagation(); cb.activity();
         if (e.isComposing) return;
+        if (e.repeat && !/^(Backspace|Delete|Arrow)/.test(e.key)){ e.preventDefault(); return; }   // 게임에서 누르고 있던 키가 이어 써지지 않게
         if (e.key === 'Enter'){ e.preventDefault(); next(); }
         else if (e.key === 'Escape'){ e.preventDefault(); cb.skip(); }
       });

@@ -181,7 +181,7 @@ header .hidBtn{font-size:16px;padding:7px 16px;border-radius:999px}
       <li>아래 버튼을 눌러 조이콘을 고르면 모션 조준이 켜집니다.</li>
     </ol>
     <button class="hidBtn" id="hidJoin" type="button">조이콘 모션 연결</button>
-    <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.</p>
+    <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.<br>조이콘 없이 노트북으로 하려면 Enter를 누르세요.</p>
   </aside>
 </div>
 
@@ -293,7 +293,7 @@ function select(i){
   // 정보 칩: 조작 방식 + 이 게임의 최고 기록
   const chips = $('#chips'); chips.innerHTML = '';
   const add = (text, cls) => { const c = document.createElement('span'); c.className = 'chip' + (cls ? ' ' + cls : ''); c.textContent = text; chips.append(c); };
-  add(g.input === 'camera' ? '📷 카메라로 플레이' : '🎮 조이콘으로 플레이');
+  add(g.input === 'camera' ? '📷 카메라로 플레이' : g.laptop ? '🎮 조이콘이나 🖱️ 마우스로 플레이' : '🎮 조이콘으로 플레이');
   const best = bestScore(g.id);
   add(best != null ? `🏆 최고 기록 ${best.toLocaleString()}점` : '🏆 아직 기록이 없어요', 'best');
 }
@@ -355,6 +355,7 @@ function readJoy(now){
   const before = joy; joy = JoyCon.poll(dt);
   if (joy.connected !== before.connected || joy.motion !== before.motion) setStatus();
   if (joy.connected !== before.connected){
+    if (joy.connected) bypass = false;
     lostBanner(!joy.connected);
     toGame({ type: 'controller', connected: joy.connected });
     toast(joy.connected ? '조이콘이 연결됐습니다' : '조이콘 연결이 끊겼습니다');
@@ -462,8 +463,8 @@ function launch(g){
   clearTimeout(loadTimer);
   if (g.mode !== 'compat') loadTimer = setTimeout(hideLoading, C.readyTimeoutMs);
   applyPad();
-  lostBanner(!joy.connected);
-  toast('+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
+  lostBanner(!joy.connected && !bypass);
+  toast(bypass ? 'Esc를 누르면 홈으로 돌아갑니다' : '+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
 }
 
 frame.addEventListener('load', () => {

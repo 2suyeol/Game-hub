@@ -34,3 +34,4 @@ button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inher
 
 .tut-panel{position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:6;width:min(620px,90%);padding:16px 24px;text-align:center;pointer-events:none;border:1px solid #b3ff8455;border-radius:14px;background:#0d1b2be8;word-break:keep-all}
 .tut-panel span{color:var(--accent);font-size:.875rem;font-weight:750}.tut-panel strong{display:block;font-size:1.6rem;margin:4px 0}.tut-panel p{margin:0;line-height:1.6;color:#d3deec}.tut-panel small{display:block;margin-top:8px;color:var(--muted)}
+#gameCanvas{cursor:none}
