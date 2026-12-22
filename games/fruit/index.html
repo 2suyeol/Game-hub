@@ -818,6 +818,7 @@ function startPC(){
     if(e.button===0){ lastA=performance.now(); pressA(); } else pressB(); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
+  Hub.usesEscape = () => scene==='entry' || !!manage;
   addEventListener('keydown', e => {
     if (scene==='entry'){                       // 컴퓨터 키보드로도 입력 가능
       const f = () => entry.field===0 ? 'sid' : 'name';

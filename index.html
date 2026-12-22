@@ -94,6 +94,7 @@ footer{display:flex;justify-content:center;gap:36px;padding:0 56px 36px;color:rg
 @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 #join ol{text-align:left;margin:18px 0 20px;padding-left:1.3em;font-size:17px;line-height:1.7;color:rgba(245,241,230,.85)}
 .hidBtn{font-family:var(--display);font-size:20px;color:var(--ink);background:var(--lantern);border:0;border-radius:16px;padding:14px 22px;cursor:pointer}
+.hidBtn.alt{display:block;margin:14px auto 0;font-size:17px;color:var(--paper);background:rgba(255,255,255,.14)}
 header .hidBtn{font-size:16px;padding:7px 16px;border-radius:999px}
 #join p{font-size:15px;color:rgba(245,241,230,.65);line-height:1.5;margin-top:6px}
 #join .warn{color:#ff8a87}
@@ -181,7 +182,8 @@ header .hidBtn{font-size:16px;padding:7px 16px;border-radius:999px}
       <li>아래 버튼을 눌러 조이콘을 고르면 모션 조준이 켜집니다.</li>
     </ol>
     <button class="hidBtn" id="hidJoin" type="button">조이콘 모션 연결</button>
-    <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.<br>조이콘 없이 노트북으로 하려면 Enter를 누르세요.</p>
+    <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.</p>
+    <button class="hidBtn alt" id="noJoy" type="button">조이콘 없이 노트북으로 하기 (Enter)</button>
   </aside>
 </div>
 
@@ -345,6 +347,8 @@ async function connectMotion(){
   try{ if (await JoyCon.request()) toast('조이콘 모션을 연결했습니다'); }
   catch(e){ toast('조이콘을 열지 못했습니다. 블루투스 연결을 확인하고 다시 눌러주세요', 4000); }
 }
+function enterWithoutJoycon(){ bypass = true; setStatus(); toast('조이콘 없이 홈 화면으로 들어왔습니다'); }
+$('#noJoy').onclick = enterWithoutJoycon;
 $('#hidTop').onclick = $('#hidJoin').onclick = connectMotion;
 
 /* 매 프레임 조이콘을 읽어 눌림·뗌으로 바꿈 */
@@ -448,7 +452,31 @@ function showLoading(g){
 }
 function hideLoading(){ clearTimeout(loadTimer); $('#loading').hidden = true; }
 
-function launch(g){
+/* GitHub Pages는 파일을 10분쯤 브라우저에 저장해 두게 해서, 고친 게임이 바로 안 보이거나
+   새 파일과 옛 파일이 섞일 수 있음. 게임을 열기 전에 바뀐 파일이 있는지 확인하고 새로 받음 */
+async function freshPath(path){
+  const seen = new Set();
+  const check = async url => {
+    if (url.origin !== location.origin || seen.has(url.href)) return null;
+    seen.add(url.href);
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) return null;
+    if (/\.css$/.test(url.pathname)) return r;
+    const isJs = /\.js$/.test(url.pathname), text = await r.text();
+    const refs = isJs ? text.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+\.js)['"]/g)
+                      : text.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+\.(?:js|css))["']/g);
+    await Promise.all([...refs].map(m => check(new URL(m[1], url)).catch(() => null)));
+    return r;
+  };
+  try{
+    const r = await Promise.race([check(new URL(path, location.href)), new Promise(ok => setTimeout(ok, 4000))]);
+    const v = r && (r.headers.get('etag') || r.headers.get('last-modified'));
+    return v ? path + (path.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(v) : path;
+  }catch(e){ return path; }
+}
+
+let launchId = 0;
+async function launch(g){
   if (!g || current) return;
   current = g; padOverride = null; ref = null; lastPtr = null; cur = { x: .5, y: .5 };
   lastActivity = performance.now();
@@ -459,12 +487,15 @@ function launch(g){
   frame.setAttribute('allow', g.input === 'camera'
     ? 'camera; microphone; autoplay; fullscreen'
     : 'autoplay; fullscreen; gamepad');
-  frame.src = g.path;
-  clearTimeout(loadTimer);
-  if (g.mode !== 'compat') loadTimer = setTimeout(hideLoading, C.readyTimeoutMs);
   applyPad();
   lostBanner(!joy.connected && !bypass);
-  toast(bypass ? 'Esc를 누르면 홈으로 돌아갑니다' : '+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
+  toast(bypass ? 'Esc를 길게 누르면 홈으로 돌아갑니다' : '+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
+  if (frame.getAttribute('src')) frame.src = 'about:blank';
+  const id = ++launchId, path = await freshPath(g.path);
+  if (current !== g || id !== launchId) return;          // 확인하는 사이에 홈으로 나감
+  frame.src = path;
+  clearTimeout(loadTimer);
+  if (g.mode !== 'compat') loadTimer = setTimeout(hideLoading, C.readyTimeoutMs);
 }
 
 frame.addEventListener('load', () => {
@@ -494,7 +525,7 @@ window.addEventListener('message', e => {
   if (!current || e.source !== frame.contentWindow) return;
   const d = e.data; if (!d || d.hub !== 1) return;
   switch (d.type){
-    case 'ready': hideLoading(); break;
+    case 'ready': hideLoading(); if (!PadForm.isOpen) frame.focus(); break;
     case 'exit': exitGame(); break;
     case 'activity': lastActivity = performance.now(); break;
     case 'pad': { const o = Object.assign({}, d); delete o.hub; delete o.type; padOverride = o; applyPad(); break; }
@@ -588,7 +619,7 @@ requestAnimationFrame(loop);
 addEventListener('keydown', e => {
   if (current){ if (e.key === 'Escape') exitGame('홈으로 돌아왔습니다'); return; }
   if ($('#home').classList.contains('waiting')){
-    if (e.key === 'Enter'){ bypass = true; setStatus(); toast('조이콘 없이 홈 화면으로 들어왔습니다'); }
+    if (e.key === 'Enter'){ e.preventDefault(); enterWithoutJoycon(); }
     return;
   }
   const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

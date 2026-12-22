@@ -1636,6 +1636,7 @@ document.addEventListener('keydown', e => {
 /* =========================================================
    게임 센터 연결 — 조이콘은 리모컨 역할 (A 시작, 결과 입력)
    ========================================================= */
+Hub.usesEscape = () => ['play','ready','tut','cal','autocal'].includes(S.screen);
 function saveResult(name){
   const n = (name||'').trim() || '익명';
   const list=loadRank();

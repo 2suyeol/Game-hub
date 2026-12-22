@@ -17,6 +17,7 @@
  *   Hub.exit()                  // 게임이 스스로 홈으로 돌아갈 때
  *   Hub.submitScore({name, score})
  *   Hub.activity()              // 카메라 게임 등에서 "아직 누가 하고 있음"을 알림
+ *   Hub.usesEscape = () => true // 게임이 Esc를 직접 쓰는 동안 true. 이때도 Esc를 길게 누르면 홈으로 감
  *   Hub.setPad('dpad', '안내 문구')   // 게임 도중 화면 아래 안내 바꾸기
  *   Hub.setPad('motion', { title, hint })
  *   Hub.setPad('form', { title, hint, big, fields:[{id, label, inputmode, maxlength}], submit, skip })
@@ -49,6 +50,19 @@
       send(Object.assign({}, opts || {}, { type: 'pad', pad }));
     }
   };
+
+  // 노트북 키보드: Esc를 누르면 홈으로. 게임이 Esc를 쓰는 중이면 1초쯤 길게 눌러야 나감
+  if (inHub){
+    let hold = null;
+    const release = () => { clearTimeout(hold); hold = null; };
+    addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.repeat) return;
+      if (!(Hub.usesEscape && Hub.usesEscape())){ Hub.exit(); return; }
+      release(); hold = setTimeout(Hub.exit, 900);
+    }, true);
+    addEventListener('keyup', e => { if (e.key === 'Escape') release(); }, true);
+    addEventListener('blur', release);
+  }
 
   window.addEventListener('message', e => {
     if (e.source !== window.parent) return;

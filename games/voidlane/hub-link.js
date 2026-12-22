@@ -4,6 +4,7 @@
  */
 (function(){
   if (!window.Hub || !Hub.inHub) return;
+  Hub.usesEscape = () => true;            // 게임에서 Esc는 일시정지와 뒤로 가기
   let lastMode = '', keyAt = -1e9;
   addEventListener('keydown', () => { keyAt = performance.now(); });
 
