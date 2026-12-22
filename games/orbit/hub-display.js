@@ -25,6 +25,7 @@ Hub.on("button",b=>{
   if(b.key==="A"){
     if(b.down&&!firing){firing=true;fireCount++;}
     else if(!b.down)firing=false;
+  }else if(b.key==="B"&&b.down&&game.tut){skipTutorial();
   }else if(b.key==="B"&&b.down&&["playing","countdown","paused"].includes(game.phase)){
     manualPaused=!manualPaused;
   }
@@ -33,18 +34,35 @@ Hub.on("controller",d=>{connected=d.connected;firing=false;if(d.connected)contro
 Hub.on("form",d=>{
   if(game.phase!=="over"||recorded)return;
   Hub.submitScore({name:(d.values.name||"").trim()||"익명",score:game.score,kills:game.kills,clear:game.reason==="time"});
-  recorded=true;updatePad(true);
+  recorded=true;game.needTutorial=true;updatePad(true);
 });
-Hub.on("formSkip",()=>{recorded=true;updatePad(true);});
+Hub.on("formSkip",()=>{recorded=true;game.needTutorial=true;updatePad(true);});
 Hub.on("exit",()=>{stopped=true;try{view.dispose();}catch{}});
 
+/* 튜토리얼: 규칙은 game-engine.js, 여기서는 안내만 */
+const TUT=[
+  ["겨누기","조이콘을 움직여 조준점을 적에게 맞추세요. 맞추면 자동으로 발사합니다."],
+  ["연사하기","방패를 두른 적은 두 번 맞혀야 합니다. 적을 겨눈 채 A를 누르고 있으세요."],
+  ["막아내기","다가오는 적을 닿기 전에 격추하세요. 실전에서는 다섯 번 놓치면 끝납니다."]
+];
+function skipTutorial(){manualPaused=false;game.endTutorial();}
+function tutorialUi(){
+  const t=game.tut;$("tutPanel").hidden=!t||game.phase!=="playing";if(!t)return;
+  const s=TUT[t.step];
+  $("tutStep").textContent=s?`연습 ${t.step+1} / ${TUT.length} · ${Math.min(t.kills,t.goal)} / ${t.goal}대`:"연습 완료";
+  $("tutTitle").textContent=s?s[0]:"준비가 끝났습니다";
+  $("tutText").textContent=!s?"곧 60초 실전이 시작됩니다.":t.missed?"놓쳤습니다. 괜찮아요, 다음 적을 노려보세요.":s[1];
+}
+
 function updatePad(force){
-  const key=game.phase+"|"+recorded+"|"+manualPaused;
+  const key=!!game.tut+"|"+game.phase+"|"+recorded+"|"+manualPaused;
   if(key===lastPhase&&!force)return;lastPhase=key;
   if(game.phase==="over"&&!recorded){
     Hub.setPad("form",{title:game.reason==="time"?"방어 성공! 기록을 남기시겠어요?":"기록을 남기시겠어요?",big:game.score.toLocaleString("ko-KR"),
       hint:`격추 ${game.kills}대, 명중률 ${game.shots?Math.round(game.hits/game.shots*100):0}%, 최고 연속 ${game.bestCombo}`,
       fields:[{id:"name",label:"학번 이름",maxlength:10}],submit:"기록 등록",skip:"등록 없이 넘어가기"});
+  }else if(game.tut&&game.phase==="playing"){
+    Hub.setPad("motion",{title:"연습 중"});
   }else if(game.phase==="playing"||game.phase==="countdown"){
     Hub.setPad("motion",{title:"방어 중",hint:"손목을 움직여 적을 겨누세요. 겨누면 자동 발사, A를 누르고 있으면 연사합니다. B는 일시정지."});
   }else if(game.phase==="paused"){
@@ -57,11 +75,12 @@ function updatePad(force){
 function gameUi(){
   $("scoreValue").textContent=String(game.score).padStart(5,"0");
   $("timeValue").textContent=String(Math.ceil(game.time)).padStart(2,"0");
+  tutorialUi();
   $("livesValue").textContent="●".repeat(game.lives)+"○".repeat(5-game.lives);
   $("livesValue").setAttribute("aria-label","방어력 "+game.lives);
   $("pauseGame").disabled=!["playing","countdown","paused"].includes(game.phase);
   $("pauseGame").textContent=manualPaused?"계속하기":"일시정지";
-  $("comboLabel").hidden=game.combo<3||game.phase!=="playing";
+  $("comboLabel").hidden=game.combo<3||!!game.tut||game.phase!=="playing";
   $("comboLabel").textContent=game.combo+" CHAIN · ×"+Math.min(4,1+Math.floor(game.combo/5));
   $("countdown").hidden=game.phase!=="countdown";
   if(game.phase==="countdown")$("countdown").textContent=Math.max(1,Math.ceil(game.countdown));

@@ -834,14 +834,14 @@ function endGame(){
   renderRank();
 }
 function backToMenu(){
-  S.screen='menu';
+  S.screen='menu'; needTut=true;                     // 다음 사람은 연습부터
   $('result').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('status').className='status'; $('status').textContent='준비 완료. 다음 사람 들어오세요.';
   renderRank();
 }
 function abortToMenu(){
   try{ S.source && S.source.stop(); }catch(e){}
-  S.screen='menu';
+  S.screen='menu'; S.tut=null;
   $('hudScore').style.display='none'; $('hudAcc').style.display='none';
   $('tuneTab').style.display='none';
   $('menu').classList.remove('hidden');
@@ -937,14 +937,14 @@ function loop(now){
   if(S.screen==='autocal') stepAutoCal(now, W, H);
   if(S.screen==='cal')     drawMask(W,H), updateCalHint();
   if(S.screen==='ready'){ drawTunnel(W,H); stepReady(now, W, H); }
-  if(S.screen==='play'){
+  if(S.screen==='tut'){ drawTunnel(W,H); stepTut(now, W, H); }
+  if(S.screen==='play' || S.screen==='tut'){
     $('warn').textContent = S.mode==='color'
       ? '도구가 안 보여요. 카메라 쪽으로 들어 올리세요.'
       : '몸이 화면에 안 잡혀요. 2~3걸음 뒤로 물러나세요.';
     $('warn').classList.toggle('on', now - S.lastSeen > 700);
-    drawTunnel(W,H);
-    updatePlay(W,H);
-  }
+  }else $('warn').classList.remove('on');
+  if(S.screen==='play'){ drawTunnel(W,H); updatePlay(W,H); }
 
   drawShards(); drawBlades(); drawFx();
 }
@@ -961,7 +961,10 @@ function stepReady(now, W, H){
   if(!r.countStart){
     if(toolsUp()){
       if(!r.okSince) r.okSince = now;
-      if(now - r.okSince > 600){ r.countStart = now; sfx('tick'); r.lastBeep = 3; }
+      if(now - r.okSince > 600){
+        if(needTut){ startTut(now); return; }
+        r.countStart = now; sfx('tick'); r.lastBeep = 3;
+      }
     }else r.okSince = 0;
 
     const waited = (now - r.since)/1000;
@@ -1176,6 +1179,91 @@ function distToSeg(px,py,x1,y1,x2,y2){
   let t=((px-x1)*dx+(py-y1)*dy)/L2; t=Math.max(0,Math.min(1,t));
   return Math.hypot(px-(x1+t*dx), py-(y1+t*dy));
 }
+// 이 손의 칼날이 큐브를 베었는지: 'ok' | 'dir'(방향 틀림) | null
+function cutBy(hand,n,p,R,thr){
+  const b=S.blade[hand];
+  if(!b || !(S.vel[hand]>thr)) return null;
+  const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
+  if(distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) >= R) return null;
+  if(S.dirCheck && n.dir){
+    const w=DIRS[n.dir], sw=S.swing[hand];
+    if((sw.x*w.x + sw.y*w.y) <= 0.55) return 'dir';
+  }
+  return 'ok';
+}
+
+/* ---------- 튜토리얼: 멈춘 큐브 → 화살표 → 날아오는 큐브 → (어려움) 폭탄 ----------
+   준비 화면에서 도구가 보이면 시작하고, 끝나면 준비 화면으로 돌아가 카운트다운 */
+let needTut=true;
+function startTut(now){
+  const color = S.mode==='color';
+  S.tut={ i:-1, since:now, msg:'', msgAt:-1e9, steps:[
+    { title:'왼손으로 베기', sub:color ? '왼쪽 큐브를 왼손 도구로 빠르게 베세요' : '왼쪽 큐브를 왼손으로 빠르게 휘둘러 베세요', notes:[{hand:'L',col:1,row:1}] },
+    { title:'오른손으로 베기', sub:color ? '큐브와 같은 색의 도구로 베어야 합니다' : '큐브와 칼날의 색이 같은 손으로 베어야 합니다', notes:[{hand:'R',col:2,row:1}] },
+    ...(S.dirCheck ? [{ title:'화살표 방향대로', sub:'화살표가 가리키는 쪽으로 그어 베세요', notes:[{hand:'L',col:1,row:1,dir:'down'},{hand:'R',col:2,row:1,dir:'right'}] }] : []),
+    { title:'박자에 맞춰 베기', sub:'날아온 큐브가 네모 틀에 딱 닿을 때 베세요', fly:true, notes:[{hand:'L',col:1,row:1},{hand:'R',col:2,row:1}] },
+    ...(S.diff.bomb ? [{ title:'폭탄 피하기', sub:'빨간 테두리 폭탄은 건드리지 말고 3초만 버티세요', hold:3000, notes:[{bomb:true,col:1,row:1}] }] : [])
+  ]};
+  S.screen='tut'; nextTut(now);
+}
+function nextTut(now){
+  const T=S.tut; T.i++; T.since=now; T.msg='';
+  const s=T.steps[T.i];
+  if(!s){ T.doneAt=now; return; }
+  T.notes=s.notes.map((n,k)=>({ ...n, at: now+1800+k*1700, done:false }));
+}
+function endTut(){
+  needTut=false; S.tut=null;
+  S.screen='ready'; S.ready={ okSince:0, countStart:0, since:performance.now(), lastBeep:-1 };
+}
+function stepTut(now,W,H){
+  const T=S.tut, s=T.steps[T.i], R=W*S.rad, thr=S.sens*W;
+  const say=m=>{ T.msg=m; T.msgAt=now; };
+  if(!s){
+    tutText(W,H,'연습 끝','곧 음악이 시작됩니다');
+    if(now-T.doneAt>1500) endTut();
+    return;
+  }
+  for(const n of T.notes){
+    if(n.done) continue;
+    const dt = s.fly ? (n.at-now)/1000 : 0;
+    if(dt>APPROACH) continue;
+    const p=project(COLX[n.col],ROWY[n.row],dt,W,H);
+    if(n.bomb){
+      const hit=['L','R'].some(h=>{ const b=S.blade[h]; if(!b) return false;
+        const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
+        return distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) < R*0.8; });
+      if(hit){ if(now-T.msgAt>700) sfx('bomb'); T.since=now; say('폭탄에 닿았어요. 옆으로 비키세요'); }
+      drawBomb(p,R); continue;
+    }
+    if(now-T.since>500 && Math.abs(dt)<=W_GOOD){
+      const own=cutBy(n.hand,n,p,R,thr), other=cutBy(n.hand==='L'?'R':'L',n,p,R,thr);
+      if(own==='ok'){
+        n.done=true; spawnShards(p,R,S.colors[n.hand],S.swing[n.hand]);
+        S.fx.push({x:p.x,y:p.y,r:R*0.5,life:1,color:S.colors[n.hand],perfect:true}); sfx('cut'); continue;
+      }
+      if(own==='dir') say('방향이 달라요. 화살표 쪽으로 그어보세요');
+      else if(other) say('반대쪽 손이에요. 큐브와 같은 색으로 베세요');
+    }
+    if(dt < -W_MISS){ n.at=now+1900; say('타이밍을 놓쳤어요. 다시 날아옵니다'); continue; }
+    if(s.fly){                                       // 베는 순간에 큐브가 꼭 맞는 틀
+      const q=project(COLX[n.col],ROWY[n.row],0,W,H), z=R*1.5;
+      ctx.save(); ctx.strokeStyle='#E8ECF2'; ctx.lineWidth=3; ctx.setLineDash([10,8]); ctx.strokeRect(q.x-z/2,q.y-z/2,z,z); ctx.restore();
+    }
+    drawCube(n,p,R);
+  }
+  const left = s.hold ? Math.max(0,Math.ceil((s.hold-(now-T.since))/1000)) : 0;
+  tutText(W,H,s.title, now-T.msgAt<1500 ? T.msg : s.sub, `연습 ${T.i+1} / ${T.steps.length}` + (left?`  ·  ${left}초`:''));
+  if(s.hold ? now-T.since>s.hold : T.notes.every(n=>n.done)) nextTut(now);
+}
+function tutText(W,H,title,sub,step){
+  ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
+  const line=(t,y,size,w,c)=>{ ctx.font=`${w} ${Math.round(H*size)}px 'Pretendard',sans-serif`; ctx.fillStyle=c; ctx.fillText(t,W/2,H*y); };
+  if(step) line(step,0.07,0.026,600,'#A7B0BE');
+  line(title,0.135,0.065,700,'#E8ECF2'); line(sub,0.205,0.034,500,'#E8ECF2');
+  line('B 또는 Space를 누르면 건너뜁니다',0.95,0.024,400,'#A7B0BE');
+  ctx.restore();
+}
 function updatePlay(W,H){
   const t=songTime(), R=W*S.rad, thr=S.sens*W;
   $('progress').style.width = Math.min(100, ((t-S.segStart)/S.segDur)*100)+'%';
@@ -1205,17 +1293,8 @@ function updatePlay(W,H){
     }
 
     if(!n.judged && Math.abs(dt)<=W_GOOD){
-      const b=S.blade[n.hand];
-      if(b && S.vel[n.hand]>thr){
-        const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
-        if(distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) < R){
-          const sw=S.swing[n.hand];
-          let ok=true;
-          if(S.dirCheck && n.dir){
-            const w=DIRS[n.dir];
-            ok = (sw.x*w.x + sw.y*w.y) > 0.55;
-          }
-          if(ok){
+          if(cutBy(n.hand,n,p,R,thr)==='ok'){
+            const sw=S.swing[n.hand];
             const perfect = Math.abs(dt)<=W_PERFECT;
             n.judged=n.dead=true;
             S.combo++; S.maxCombo=Math.max(S.maxCombo,S.combo);
@@ -1226,8 +1305,6 @@ function updatePlay(W,H){
             sfx('cut');
             continue;
           }
-        }
-      }
     }
     if(dt < -W_MISS && !n.judged){ n.judged=n.dead=true; S.miss++; S.combo=0; continue; }
     drawCube(n,p,R);
@@ -1543,13 +1620,14 @@ $('showMask').addEventListener('change', e => { S.showMask=e.target.checked; });
 
 document.addEventListener('keydown', e => {
   if(e.code==='Space'){
-    if(S.screen==='result'){ e.preventDefault(); backToMenu(); }
+    if(S.screen==='tut'){ e.preventDefault(); endTut(); }
+    else if(S.screen==='result'){ e.preventDefault(); backToMenu(); }
     else if(S.screen==='menu' && !$('startBtn').disabled){ e.preventDefault(); prepareGame(); }
   }
   if((e.key==='s'||e.key==='S') && S.screen==='play') $('tune').classList.toggle('open');
   if(e.key==='Escape'){
     if(S.screen==='play') endGame();
-    else if(S.screen==='ready') abortToMenu();
+    else if(S.screen==='ready' || S.screen==='tut') abortToMenu();
     else if(S.screen==='cal') closeCal();
     else if(S.screen==='autocal') closeAuto();
   }
@@ -1576,7 +1654,8 @@ Hub.on('button', b => {
     if(S.screen==='menu' && !$('startBtn').disabled) prepareGame();
     else if(S.screen==='result') backToMenu();
   } else if(b.key==='B'){
-    if(S.screen==='ready') abortToMenu();
+    if(S.screen==='tut') endTut();
+    else if(S.screen==='ready') abortToMenu();
     else if(S.screen==='result') backToMenu();
     else if(S.screen==='cal') closeCal();
     else if(S.screen==='autocal') closeAuto();
@@ -1609,6 +1688,8 @@ setInterval(() => {
       : 'A를 누르면 시작합니다. 카메라에서 2~3m 떨어져 서세요.' });
   } else if(S.screen==='ready'){
     Hub.setPad('camera', { title:'준비', hint:'도구를 들고 카메라 앞에 서세요. B를 누르면 취소합니다.' });
+  } else if(S.screen==='tut'){
+    Hub.setPad('camera');                              // 안내는 게임 화면에 있음
   } else if(S.screen==='play'){
     Hub.setPad('camera', { title:'플레이 중', hint:'화살표 방향대로 큐브를 베세요.' });
   } else {

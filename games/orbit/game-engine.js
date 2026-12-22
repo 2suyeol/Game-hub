@@ -3,15 +3,33 @@
   'use strict';
   const space=typeof module!=='undefined'&&module.exports?require('./space-math'):root.SpaceMath;
   class OrbitGame {
-    constructor(random=Math.random){this.random=random;this.reset();}
+    constructor(random=Math.random){this.random=random;this.needTutorial=true;this.reset();}
     reset(){
       this.phase='ready';this.time=60;this.score=0;this.lives=5;this.kills=0;this.shots=0;this.hits=0;
       this.combo=0;this.bestCombo=0;this.enemies=[];this.events=[];this.spawnIn=.25;this.cooldown=0;
-      this.countdown=3;this.lastFireCount=0;this.lastFiring=false;this.controllerVersion=-1;this.nextId=1;
+      this.countdown=3;this.lastFireCount=0;this.lastFiring=false;this.controllerVersion=-1;this.nextId=1;this.tut=null;
     }
     start(){
       const version=this.controllerVersion,count=this.lastFireCount,firing=this.lastFiring;
       this.reset();this.phase='countdown';this.controllerVersion=version;this.lastFireCount=count;this.lastFiring=firing;
+      if(this.needTutorial){this.phase='playing';this.tutorialStep(0);}
+    }
+    /* 튜토리얼: 0 겨누기(자동 사격) → 1 두꺼운 적을 A로 연사 → 2 다가오는 적 막기 → 끝나면 실전 카운트다운 */
+    tutorialStep(step){
+      this.enemies=[];
+      if(step>2){this.tut={step,done:1.8};return;}
+      this.tut={step,kills:0,goal:[3,2,3][step],missed:false};
+    }
+    endTutorial(){this.needTutorial=false;this.start();}
+    tutorialSpawn(aspect){
+      const {step,kills,goal}=this.tut,alive=this.enemies.length;
+      if(step===2?alive>0:alive>=goal-kills)return;
+      const x=[[.3,.7,.5],[.35,.65],[.3,.7,.5]][step][(step===2?kills:this.enemies.length+kills)%goal];
+      this.spawn(aspect);
+      const enemy=this.enemies[this.enemies.length-1],depth=step===2?85:42,type=step===1?'guard':'fighter';
+      const origin=space.worldAt({x,y:.5-(x===.5?.1:0)},depth,aspect);
+      Object.assign(enemy,{type,origin,position:{...origin},depth,startDepth:depth,destination:space.worldAt({x:.5+(x-.5)*.6,y:.55},space.IMPACT_DEPTH,aspect),
+        speed:step===2?13:0,radius:type==='guard'?2.5:2.1,hp:type==='guard'?2:1,maxHp:type==='guard'?2:1});
     }
     finish(reason){this.phase='over';this.reason=reason;this.events.push({type:'over',reason});}
     spawn(aspect=16/9){
@@ -32,7 +50,7 @@
       if(!hit){this.combo=0;return;}
       this.hits++;hit.hp--;
       if(hit.hp>0){this.events.push({type:'hit',position:{...hit.position},radius:hit.radius});return;}
-      this.enemies=this.enemies.filter(e=>e.id!==hit.id);this.kills++;this.combo++;this.bestCombo=Math.max(this.bestCombo,this.combo);
+      this.enemies=this.enemies.filter(e=>e.id!==hit.id);if(this.tut)this.tut.kills++;this.kills++;this.combo++;this.bestCombo=Math.max(this.bestCombo,this.combo);
       const multiplier=Math.min(4,1+Math.floor(this.combo/5)),points=hit.points*multiplier;
       this.score+=points;this.events.push({type:'kill',position:{...hit.position},radius:hit.radius,points,enemy:hit.type});
     }
@@ -55,10 +73,17 @@
         return this.events;
       }
       if(this.phase!=='playing') return this.events;
-      this.time=Math.max(0,this.time-dt);
-      if(this.time<=0){this.finish('time');return this.events;}
-      this.spawnIn-=dt;this.cooldown=Math.max(0,this.cooldown-dt);
-      if(this.spawnIn<=0){if(this.enemies.length<12)this.spawn(input.aspect);this.spawnIn=1.3-(1-this.time/60)*.5;}
+      this.cooldown=Math.max(0,this.cooldown-dt);
+      if(this.tut){
+        if(this.tut.done){this.tut.done-=dt;if(this.tut.done<=0)this.endTutorial();return this.events;}
+        if(this.tut.kills>=this.tut.goal){this.tutorialStep(this.tut.step+1);return this.events;}
+        this.tutorialSpawn(input.aspect||16/9);
+      }else{
+        this.time=Math.max(0,this.time-dt);
+        if(this.time<=0){this.finish('time');return this.events;}
+        this.spawnIn-=dt;
+      }
+      if(!this.tut&&this.spawnIn<=0){if(this.enemies.length<12)this.spawn(input.aspect);this.spawnIn=1.3-(1-this.time/60)*.5;}
       for(const enemy of this.enemies){
         enemy.age+=dt;enemy.depth-=enemy.speed*dt;
         const progress=Math.max(0,Math.min(1,(enemy.startDepth-enemy.depth)/(enemy.startDepth-space.IMPACT_DEPTH)));
@@ -67,11 +92,11 @@
       }
       const escaped=this.enemies.filter(e=>e.depth<=space.IMPACT_DEPTH);
       if(escaped.length){
-        this.enemies=this.enemies.filter(e=>e.depth>space.IMPACT_DEPTH);this.lives=Math.max(0,this.lives-escaped.length);this.combo=0;
+        this.enemies=this.enemies.filter(e=>e.depth>space.IMPACT_DEPTH);if(this.tut)this.tut.missed=true;else this.lives=Math.max(0,this.lives-escaped.length);this.combo=0;
         this.events.push(...escaped.map(e=>({type:'escape',position:{...e.position},radius:e.radius})));
         if(this.lives===0){this.finish('base');return this.events;}
       }
-      const automatic=input.autoFire&&input.freshAim&&this.target(input.point,input.aspect);
+      const automatic=(this.tut?this.tut.step!==1:input.autoFire)&&input.freshAim&&this.target(input.point,input.aspect);
       if((pressed||input.firing||automatic)&&this.cooldown<=0&&active&&!blocked){this.shoot(input.point,input.aspect||16/9);this.cooldown=.16;}
       return this.events;
     }

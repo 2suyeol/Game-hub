@@ -1076,8 +1076,13 @@
     [slashSense, parrySense, speed].forEach((input) => {
       input.addEventListener("input", updateRangeLabels);
     });
-    startBtn.addEventListener("click", startGame);
-    resetBtn.addEventListener("click", resetGame);
+    startBtn.addEventListener("click", () => {
+      if (tut) skipTutorial(); else if (!tutorialDone) startTutorial(); else startGame();
+    });
+    resetBtn.addEventListener("click", () => {
+      tut = null; ui.signal.className = "signal"; ui.stage.classList.remove("parry-ready"); ui.boss.classList.remove("attacking", "parry-ready");
+      resetGame();
+    });
     window.addEventListener("keydown", (event) => {
       if (event.code === "Space") doSlash();
       if (event.code === "ArrowUp") doParry();
@@ -1107,7 +1112,7 @@
         recorded = false;
         if (!tutorialDone) startTutorial(); else startGame();
       }
-      else if (b.key === "B" && game.finished) { recorded = true; resetGame(); }
+      else if (b.key === "B" && game.finished) { recorded = true; tutorialDone = false; resetGame(); }
     });
     Hub.on("form", (d) => {
       if (!game.finished || recorded) return;
@@ -1115,7 +1120,7 @@
       recorded = true; tutorialDone = false;
       setLog("기록을 등록했습니다. 다음 분은 A를 누르면 연습부터 시작합니다.");
     });
-    Hub.on("formSkip", () => { recorded = true; });
+    Hub.on("formSkip", () => { recorded = true; tutorialDone = false; });
     Hub.on("activity", () => {});
 
     // 상태가 바뀔 때마다 화면 안내를 맞춰줌
