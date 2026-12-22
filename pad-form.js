@@ -45,11 +45,16 @@
       input.placeholder = input.ariaLabel = f.label || f.id; input.autocomplete = 'off'; input.spellcheck = false;
       if (f.maxlength) input.maxLength = f.maxlength;
       input.addEventListener('focus', () => { if (fi !== i) setField(i); });
-      input.addEventListener('input', () => cb.activity());
+      const digits = f.inputmode === 'numeric';
+      if (digits) input.inputMode = 'numeric';
+      const clean = () => { const v = input.value.replace(/\D/g, ''); if (digits && v !== input.value) input.value = v; };
+      input.addEventListener('input', e => { cb.activity(); if (!e.isComposing) clean(); });
+      input.addEventListener('compositionend', () => setTimeout(clean));     // 한글 자판 상태로 친 글자도 지움
       input.addEventListener('keydown', e => {
         e.stopPropagation(); cb.activity();
         if (e.isComposing) return;
         if (e.repeat && !/^(Backspace|Delete|Arrow)/.test(e.key)){ e.preventDefault(); return; }   // 게임에서 누르고 있던 키가 이어 써지지 않게
+        if (digits && e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey){ e.preventDefault(); return; }
         if (e.key === 'Enter'){ e.preventDefault(); next(); }
         else if (e.key === 'Escape'){ e.preventDefault(); cb.skip(); }
       });

@@ -358,8 +358,8 @@
         <div><div class="k">Rank</div><div class="v" style="color:var(--gold)" id="rGrade">—</div></div>
       </div>
       <div class="field">
-        <label>이름 (기록 등록)</label>
-        <input type="text" id="playerName" maxlength="10" placeholder="학번 이름" autocomplete="off">
+        <label>학번 (기록 등록)</label>
+        <input type="text" id="playerName" inputmode="numeric" maxlength="10" placeholder="학번 (숫자만)" autocomplete="off">
       </div>
       <div class="row" style="margin-top:20px">
         <button class="start" id="saveBtn" style="margin-top:0">기록 등록</button>
@@ -1647,7 +1647,7 @@ function saveResult(name){
 }
 // 원래 PC 버튼도 같은 저장 경로를 쓰도록
 $('saveBtn').replaceWith($('saveBtn').cloneNode(true));
-$('saveBtn').addEventListener('click', () => saveResult($('playerName').value));
+$('saveBtn').addEventListener('click', () => saveResult($('playerName').value.replace(/\D/g,'')));
 
 Hub.on('button', b => {
   if(!b.down) return;
@@ -1662,7 +1662,7 @@ Hub.on('button', b => {
     else if(S.screen==='autocal') closeAuto();
   }
 });
-Hub.on('form', d => { if(S.screen==='result') saveResult(d.values.name); });
+Hub.on('form', d => { if(S.screen==='result') saveResult(d.values.sid); });
 Hub.on('formSkip', () => { if(S.screen==='result') backToMenu(); });
 Hub.on('exit', () => {
   try{ S.source && S.source.stop(); }catch(e){}
@@ -1679,7 +1679,7 @@ setInterval(() => {
     Hub.setPad('form', {
       title:'기록을 남기시겠어요?', big:S.score.toLocaleString(),
       hint:`정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보`,
-      fields:[{ id:'name', label:'학번 이름', maxlength:10 }],
+      fields:[{ id:'sid', label:'학번', inputmode:'numeric', maxlength:10 }],
       submit:'기록 등록', skip:'등록 없이 넘어가기'
     });
   } else if(S.screen==='menu'){

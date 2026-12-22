@@ -8,7 +8,7 @@
 game-hub/
 ├── index.html        노트북 화면 (홈 화면 + 게임 실행 + 입력칸)
 ├── joycon.js         조이콘 읽기 (버튼, 스틱, 모션)
-├── pad-form.js       이름·학번 입력용 화면 자판
+├── pad-form.js       학번 입력용 화면 자판
 ├── config.js         제목, 조준 감도, 조이콘 설정
 ├── games.json        게임 목록. 여기에 추가하면 아이콘이 생깁니다
 ├── hub-sdk.js        모든 게임이 불러오는 공용 스크립트
@@ -123,7 +123,7 @@ Hub.exit()                 // 게임이 스스로 홈으로 돌아갈 때
 Hub.setPad('motion', { title: '과일 자르기', hint: 'A를 누르면 시작합니다.' })
 Hub.setPad('form', {
   title: '기록을 남기시겠어요?', big: '2,480',
-  fields: [{ id: 'sid', label: '학번', inputmode: 'numeric' }, { id: 'name', label: '이름' }],
+  fields: [{ id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }],   // numeric이면 숫자만 입력됨
   submit: '순위표에 올리기', skip: '기록 없이 넘어가기'
 })
 ```
@@ -135,5 +135,6 @@ Hub.setPad('form', {
 - 파일 경로는 상대경로로 씁니다 (`./img/apple.png`)
 - 화면은 창 크기에 맞춰 늘어나게 만듭니다
 - `alert()`, `prompt()`는 쓰지 않습니다
+- 기록에는 학번만 받습니다. 이름은 묻지 않습니다
 - 새 사람이 시작하면 짧은 연습부터 나오고, B로 건너뛸 수 있게 합니다
 - 홈으로 나가는 기능은 게임에 따로 만들지 않습니다 (+ 길게 누르기로 통일)

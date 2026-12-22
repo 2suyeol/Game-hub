@@ -104,7 +104,8 @@ const K_REC = 'smcln-fruit-records';
 function records(){ try{ const v=JSON.parse(localStorage.getItem(K_REC)); return v||[]; }catch(e){ return []; } }
 function saveRecords(v){ try{ localStorage.setItem(K_REC, JSON.stringify(v)); }catch(e){} }
 const topRecords = n => records().slice().sort((a,b)=>b.score-a.score).slice(0,n);
-const keyOf = r => (r.sid||'') + '|' + (r.name||'');
+const keyOf = r => r.sid || r.name || '';                 // 한 사람은 학번으로 구분
+const who = r => r.name || r.sid || '익명';                // 이름은 예전 기록에만 있음
 // 한 사람이 여러 판을 해도 순위표에는 최고 기록만 올린다
 function leaderboard(n){
   const best = new Map();
@@ -157,7 +158,7 @@ function startPC(){
   let paused = false, resumeT = 0, quitT = 0;
   let manage = false;                     // 기록 관리 화면
   const REASON = {time:'시간 종료', bomb:'폭탄을 잘랐습니다', quit:'중단했습니다'};
-  let entry = {sid:'', name:'', field:0};
+  let entry = {sid:''};
   const trail = [];
 
   /* ---------- 소리 ---------- */
@@ -573,8 +574,8 @@ function startPC(){
         const y = H*0.47+34+i*28;
         const c = i===0 ? '#E39B6A' : 'rgba(237,235,228,.55)';
         mono(String(i+1), W/2-190, y, 16, c, 'right');
-        txt(r.name || '이름 없음', W/2-160, y, 16, c, i===0?700:500, 'left');
-        mono(r.sid || '', W/2+60, y, 14, 'rgba(237,235,228,.32)', 'right');
+        txt(who(r), W/2-160, y, 16, c, i===0?700:500, 'left');
+        mono(r.name && r.sid || '', W/2+60, y, 14, 'rgba(237,235,228,.32)', 'right');
         mono(String(r.score), W/2+190, y, 16, c, 'right');
       });
     }
@@ -603,19 +604,19 @@ function startPC(){
     endReason = reason || 'time';
     lastScore = Math.max(0, Math.round(game.score));
     lastLevel = game.level;
-    entry = {sid:'', name:'', field:0};
+    entry = {sid:''};
     paused = false; resumeT = 0; quitT = 0;
     scene = 'entry';
     sendPad('entry', {score:lastScore, level:lastLevel, reason:REASON[endReason]});
   }
-  function commitEntry(sid, name){
-    const s = (sid||'').trim(), n = (name||'').trim();
-    if (!s && !n) return false;
+  function commitEntry(sid){
+    const s = (sid||'').replace(/\D/g, '');
+    if (!s) return false;
     const rec = records();
-    const mine = {sid:s, name:n, score:lastScore, level:lastLevel, ts:Date.now()};
+    const mine = {sid:s, name:'', score:lastScore, level:lastLevel, ts:Date.now()};
     rec.push(mine);
     saveRecords(rec);
-    Hub.submitScore({ sid: s, name: n, score: lastScore, level: lastLevel });
+    Hub.submitScore({ sid: s, name: s, score: lastScore, level: lastLevel });
     const lb = leaderboard(0);
     const i = lb.findIndex(r => keyOf(r)===keyOf(mine));
     lastRank = i >= 0 ? i+1 : lb.filter(r=>r.score>lastScore).length+1;
@@ -635,13 +636,12 @@ function startPC(){
     mono(String(lastScore), W/2, H*0.20+96, 78, '#E39B6A');
     txt(lastLevel + '단계까지 도달', W/2, H*0.20+134, 18, 'rgba(237,235,228,.6)', 600);
 
-    txt('학번과 이름을 입력하세요', W/2, H*0.58, 20, '#EDEBE4', 700);
+    txt('학번을 입력하세요', W/2, H*0.58, 20, '#EDEBE4', 700);
     txt('이 컴퓨터의 키보드로 입력해도 됩니다', W/2, H*0.58+28, 14, 'rgba(237,235,228,.35)', 500);
 
-    const bw = 260, bh = 52, gap = 18, x0 = W/2 - (bw*2+gap)/2, y = H*0.66;
-    [['학번', entry.sid, 0], ['이름', entry.name, 1]].forEach(([label, val, i])=>{
-      const x = x0 + i*(bw+gap);
-      const on = entry.field===i;
+    const bw = 260, bh = 52, x = W/2 - bw/2, y = H*0.66;
+    {
+      const label = '학번', val = entry.sid, on = true;
       ctx.fillStyle = on ? 'rgba(237,235,228,.10)' : 'rgba(237,235,228,.04)';
       roundRect(x, y, bw, bh, 12); ctx.fill();
       ctx.strokeStyle = on ? '#E39B6A' : 'rgba(237,235,228,.14)';
@@ -649,7 +649,7 @@ function startPC(){
       txt(label, x+16, y-10, 12, 'rgba(237,235,228,.4)', 500, 'left');
       const caret = on && (Math.floor(performance.now()/500)%2===0) ? '|' : '';
       txt((val || '') + caret, x+16, y+34, 19, val ? '#EDEBE4' : 'rgba(237,235,228,.25)', 600, 'left');
-    });
+    }
     txt('B를 누르면 기록을 남기지 않고 넘어갑니다', W/2, H-52, 14, 'rgba(237,235,228,.32)', 500);
   }
 
@@ -667,7 +667,7 @@ function startPC(){
       const me = r.score===lastScore && Math.abs(Date.now()-r.ts) < 60000;
       const c = me ? '#E39B6A' : (i===0 ? 'rgba(237,235,228,.9)' : 'rgba(237,235,228,.5)');
       mono(String(i+1), W/2-190, y, 16, c, 'right');
-      txt(r.name || '이름 없음', W/2-160, y, 16, c, me?700:500, 'left');
+      txt(who(r), W/2-160, y, 16, c, me?700:500, 'left');
       mono(String(r.score), W/2+190, y, 16, c, 'right');
     });
     txt('A 한 판 더        B 처음으로', W/2, H-56, 17, 'rgba(237,235,228,.6)', 600);
@@ -681,7 +681,7 @@ function startPC(){
     const list = recentRecords();
     const r = list[i];
     if (!r) return;
-    if (!confirm('삭제할까요?\n\n' + (r.name||'이름 없음') + '  ' + (r.sid||'') + '  ' + r.score + '점')) return;
+    if (!confirm('삭제할까요?\n\n' + who(r) + '  ' + (r.name && r.sid || '') + '  ' + r.score + '점')) return;
     saveRecords(records().filter(x => x.ts !== r.ts));
   }
   function drawManage(){
@@ -695,8 +695,8 @@ function startPC(){
       list.forEach((r,i)=>{
         const y = H*0.30 + i*32;
         mono(String((i+1)%10), W/2-260, y, 17, '#E39B6A', 'right');
-        txt(r.name || '이름 없음', W/2-230, y, 17, 'rgba(237,235,228,.85)', 500, 'left');
-        mono(r.sid || '', W/2-40, y, 15, 'rgba(237,235,228,.4)', 'left');
+        txt(who(r), W/2-230, y, 17, 'rgba(237,235,228,.85)', 500, 'left');
+        mono(r.name && r.sid || '', W/2-40, y, 15, 'rgba(237,235,228,.4)', 'left');
         mono(String(r.score), W/2+180, y, 17, 'rgba(237,235,228,.85)', 'right');
         mono(r.level + '단계', W/2+260, y, 14, 'rgba(237,235,228,.4)', 'right');
       });
@@ -711,7 +711,7 @@ function startPC(){
     else if (scene==='home') startTutorial();
     else if (scene==='ready') ready = 0;
     else if (scene==='play'){ quitT = 0; }      // 실수로 B를 눌렀을 때 취소
-    else if (scene==='entry') commitEntry(entry.sid, entry.name);
+    else if (scene==='entry') commitEntry(entry.sid);
     else if (scene==='result') startGame();
   }
   function pressB(){
@@ -821,12 +821,10 @@ function startPC(){
   Hub.usesEscape = () => scene==='entry' || !!manage;
   addEventListener('keydown', e => {
     if (scene==='entry'){                       // 컴퓨터 키보드로도 입력 가능
-      const f = () => entry.field===0 ? 'sid' : 'name';
-      if (e.key==='Tab'){ e.preventDefault(); entry.field = 1-entry.field; return; }
-      if (e.key==='Enter'){ if (!commitEntry(entry.sid, entry.name)) entry.field=0; return; }
+      if (e.key==='Enter'){ commitEntry(entry.sid); return; }
       if (e.key==='Escape'){ skipEntry(); return; }
-      if (e.key==='Backspace'){ entry[f()] = entry[f()].slice(0,-1); return; }
-      if (e.key.length===1 && entry[f()].length < 12) entry[f()] += e.key;
+      if (e.key==='Backspace'){ entry.sid = entry.sid.slice(0,-1); return; }
+      if (/^\d$/.test(e.key) && entry.sid.length < 10) entry.sid += e.key;
       return;
     }
     if (manage){
@@ -876,10 +874,9 @@ function startPC(){
       Hub.setPad('form', {
         title: '기록을 남기시겠어요?',
         big: String(extra.score),
-        hint: (extra.reason ? extra.reason + '. ' : '') + extra.level + '단계까지 도달했습니다. 순위표에 남기려면 입력해주세요.',
+        hint: (extra.reason ? extra.reason + '. ' : '') + extra.level + '단계까지 도달했습니다. 순위표에 남기려면 학번을 입력해주세요.',
         fields: [
-          { id: 'sid',  label: '학번', inputmode: 'numeric', maxlength: 10 },
-          { id: 'name', label: '이름', maxlength: 12 }
+          { id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }
         ],
         submit: '순위표에 올리기',
         skip: '기록 없이 넘어가기'
@@ -898,7 +895,7 @@ function startPC(){
     if (b.key === 'A'){ lastA = performance.now(); pressA(); }
     else if (b.key === 'B') pressB();
   });
-  Hub.on('form', d => { if (scene === 'entry') commitEntry(d.values.sid, d.values.name); });
+  Hub.on('form', d => { if (scene === 'entry') commitEntry(d.values.sid); });
   Hub.on('formSkip', () => { if (scene === 'entry') skipEntry(); });
   Hub.on('controller', d => {
     if (!d.connected){ if (scene === 'play') paused = true; }

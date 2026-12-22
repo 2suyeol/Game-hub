@@ -1089,7 +1089,7 @@
     });
 
     /* ---------- 게임 센터 연결 ----------
-       조이콘은 리모컨 역할: A 전투 시작, 끝나면 이름을 적어 기록 등록 */
+       조이콘은 리모컨 역할: A 전투 시작, 끝나면 학번을 적어 기록 등록 */
     const SETUP_KEY = "bossparry_setup";
     function saveSetup() {
       try { localStorage.setItem(SETUP_KEY, JSON.stringify({ slash: slashSense.value, parry: parrySense.value, speed: speed.value })); } catch (e) {}
@@ -1116,7 +1116,7 @@
     });
     Hub.on("form", (d) => {
       if (!game.finished || recorded) return;
-      Hub.submitScore({ name: (d.values.name || "").trim() || "익명", score: game.score, clear: game.bossHp <= 0 });
+      Hub.submitScore({ name: (d.values.sid || "").trim() || "익명", score: game.score, clear: game.bossHp <= 0 });
       recorded = true; tutorialDone = false;
       setLog("기록을 등록했습니다. 다음 분은 A를 누르면 연습부터 시작합니다.");
     });
@@ -1135,7 +1135,7 @@
           title: game.bossHp <= 0 ? "클리어! 기록을 남기시겠어요?" : "게임 오버. 기록을 남기시겠어요?",
           big: game.score.toLocaleString(),
           hint: game.bossHp <= 0 ? `남은 체력 ${game.hp}칸으로 보스를 쓰러뜨렸습니다.` : `보스 체력을 ${game.bossHp}까지 깎았습니다.`,
-          fields: [{ id: "name", label: "학번 이름", maxlength: 10 }],
+          fields: [{ id: "sid", label: "학번", inputmode: "numeric", maxlength: 10 }],
           submit: "기록 등록", skip: "등록 없이 넘어가기"
         });
       } else if (tut) {

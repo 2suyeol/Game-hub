@@ -179,11 +179,11 @@ function finish(){
   if (!Hub.inHub){ rank(); return; }                         // 따로 열었을 때는 입력칸이 없음
   Hub.setPad('form', {
     title: '기록을 남기시겠어요?', big: total.toLocaleString() + '점', hint: `완벽 ${perfects}번`,
-    fields: [{ id: 'name', label: '학번 이름', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기'
+    fields: [{ id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기'
   });
 }
-function save(name){
-  mine = { name: (name || '').trim() || '익명', score: total, at: Date.now() };
+function save(sid){
+  mine = { name: (sid || '').trim() || '익명', score: total, at: Date.now() };
   try{ localStorage.setItem(RANK_KEY, JSON.stringify([...loadRank(), mine].sort((a, b) => b.score - a.score).slice(0, 300))); }catch(e){}
   Hub.submitScore({ name: mine.name, score: total, perfects });
 }
@@ -211,7 +211,7 @@ function press(){
 }
 function skip(){ if (practice && ['ready', 'run', 'judge'].includes(scene)) startReal(); }
 Hub.on('button', b => { if (!b.down) return; if (b.key === 'A') press(); else if (b.key === 'B') skip(); });
-Hub.on('form', d => { if (scene === 'entry'){ save(d.values.name); rank(); } });
+Hub.on('form', d => { if (scene === 'entry'){ save(d.values.sid); rank(); } });
 Hub.on('formSkip', () => { if (scene === 'entry') rank(); });
 Hub.on('exit', () => { scene = 'exit'; try{ AC && AC.close(); }catch(e){} });
 

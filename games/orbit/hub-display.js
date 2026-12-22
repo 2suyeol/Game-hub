@@ -74,7 +74,7 @@ function moveByKeys(dt){
 Hub.on("controller",d=>{connected=d.connected;firing=false;if(d.connected)controllerVersion++;});
 Hub.on("form",d=>{
   if(game.phase!=="over"||recorded)return;
-  Hub.submitScore({name:(d.values.name||"").trim()||"익명",score:game.score,kills:game.kills,clear:game.reason==="time"});
+  Hub.submitScore({name:(d.values.sid||"").trim()||"익명",score:game.score,kills:game.kills,clear:game.reason==="time"});
   recorded=true;game.needTutorial=true;updatePad(true);
 });
 Hub.on("formSkip",()=>{recorded=true;game.needTutorial=true;updatePad(true);});
@@ -102,7 +102,7 @@ function updatePad(force){
   if(game.phase==="over"&&!recorded){
     Hub.setPad("form",{title:game.reason==="time"?"방어 성공! 기록을 남기시겠어요?":"기록을 남기시겠어요?",big:game.score.toLocaleString("ko-KR"),
       hint:`격추 ${game.kills}대, 명중률 ${game.shots?Math.round(game.hits/game.shots*100):0}%, 최고 연속 ${game.bestCombo}`,
-      fields:[{id:"name",label:"학번 이름",maxlength:10}],submit:"기록 등록",skip:"등록 없이 넘어가기"});
+      fields:[{id:"sid",label:"학번",inputmode:"numeric",maxlength:10}],submit:"기록 등록",skip:"등록 없이 넘어가기"});
   }else if(game.tut&&game.phase==="playing"){
     Hub.setPad("motion",{title:"연습 중"});
   }else if(game.phase==="playing"||game.phase==="countdown"){
@@ -142,7 +142,7 @@ function gameUi(){
   }else if(game.phase==="over"){
     $("gameEyebrow").textContent=game.reason==="time"?"MISSION COMPLETE":"BASE SIGNAL LOST";
     $("gameTitle").textContent=game.reason==="time"?"방어 성공!":"다시 도전!";
-    $("gameHelp").textContent=recorded?laptop?"클릭이나 스페이스로 다시 출격합니다.":"A를 누르면 다시 출격합니다.":"이름을 적어 기록을 남겨주세요.";
+    $("gameHelp").textContent=recorded?laptop?"클릭이나 스페이스로 다시 출격합니다.":"A를 누르면 다시 출격합니다.":"학번을 적어 기록을 남겨주세요.";
     $("finalScore").textContent=game.score.toLocaleString("ko-KR");$("finalKills").textContent=game.kills;
     $("finalAccuracy").textContent=(game.shots?Math.round(game.hits/game.shots*100):0)+"%";$("finalCombo").textContent=game.bestCombo;
     $("startGame").textContent="다시 출격";

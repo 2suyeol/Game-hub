@@ -1822,7 +1822,7 @@ function adminAct(){const a=ADMIN[S.sel];if(a.act){a.act();saveCfg();}else admin
 const adminRect=i=>({x:180,y:64+i*31,w:600,h:28});
 const NAMEBTN={x:W/2-90,y:330,w:180,h:44};
 let nameEl=null;
-const NAME_MAX=8;
+const NAME_MAX=10;
 const onlyDigits=v=>String(v||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^0-9]/g,'').slice(0,NAME_MAX);
 if(FEST&&!HEADLESS){
   nameEl=document.createElement('input');nameEl.type='text';nameEl.inputMode='numeric';nameEl.pattern='[0-9]*';nameEl.maxLength=NAME_MAX;nameEl.autocomplete='off';nameEl.spellcheck=false;nameEl.placeholder='숫자만 (최대 '+NAME_MAX+'자리)';
@@ -1910,12 +1910,12 @@ function drawResult(){
   ctx.font='900 40px '+MONO;ctx.fillStyle='#ffe27a';ctx.fillText(pad9(S.score),W/2,200);
   ctx.font='700 16px '+KFONT;ctx.fillStyle='#c8d0ea';ctx.fillText(S.ship.name+'  ·  Lv '+S.lv+'  ·  진화 '+Object.keys(S.evo).length+'개  ·  그레이즈 '+S.graze,W/2,246);
   if(S.score>0){ctx.font='800 20px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText('오늘 '+rankOf(S.score,true)+'위  ·  전체 '+rankOf(S.score,false)+'위 예상!',W/2,300);}
-  if(S.menuT>40&&(bgT>>4)&1){ctx.font='800 17px '+KFONT;ctx.fillStyle='#fff';ctx.fillText(S.score>0?(isTouch?'터치해서 번호 남기기':okLbl()+' — 번호 남기기'):okLbl()+' — 처음으로',W/2,H-70);}
+  if(S.menuT>40&&(bgT>>4)&1){ctx.font='800 17px '+KFONT;ctx.fillStyle='#fff';ctx.fillText(S.score>0?(isTouch?'터치해서 학번 남기기':okLbl()+' — 학번 남기기'):okLbl()+' — 처음으로',W/2,H-70);}
   ctx.globalAlpha=1;
 }
 function drawNameEntry(){
   dim(0.7);ctx.textAlign='center';ctx.textBaseline='middle';
-  glowText('번호를 남겨주세요!',W/2,92,'900 36px '+KFONT,'#eafcff','#3fd8ff',16);
+  glowText('학번을 남겨주세요!',W/2,92,'900 36px '+KFONT,'#eafcff','#3fd8ff',16);
   ctx.font='900 30px '+MONO;ctx.fillStyle='#ffe27a';ctx.fillText(pad9(S.score),W/2,150);
   ctx.font='800 17px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText('오늘 '+rankOf(S.score,true)+'위  ·  전체 '+rankOf(S.score,false)+'위',W/2,190);
   ctx.font='600 13px '+KFONT;ctx.fillStyle='#a9b6dc';ctx.fillText(usePad()?'컨트롤러로 숫자를 골라요 (최대 '+NAME_MAX+'자리)':'숫자만 입력 · 최대 '+NAME_MAX+'자리 · ENTER로 등록',W/2,236);
