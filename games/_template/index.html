@@ -41,7 +41,8 @@ loop();
 // 5. 준비가 끝났다고 알리기 (이걸 불러야 로딩 화면이 걷힘)
 Hub.ready();
 
-// 점수를 남기려면: Hub.submitScore({ sid: 학번, score: 1200, info: '3단계' });
+// 연습이 끝나고 본게임이 시작될 때: Hub.begin();   (이때 기회가 한 번 줄어듦)
+// 점수를 남기려면: Hub.submitScore({ score: 1200, info: '3단계' });   (처음에 넣은 학번으로 저장되고 결과 화면이 뜸)
 // 게임이 끝나고 스스로 홈으로 가려면: Hub.exit();
 </script>
 </body>

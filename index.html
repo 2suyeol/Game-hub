@@ -57,7 +57,8 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;padding
 .status{display:flex;align-items:center;gap:calc(1*var(--u));padding-top:calc(4*var(--u));font-size:calc(2*var(--u));color:var(--paper)}
 .dot{width:calc(1.2*var(--u));height:calc(1.2*var(--u));border-radius:50%;background:#8d6a62}
 .dot.on{background:var(--mint);box-shadow:0 0 calc(1.2*var(--u)) var(--mint)}
-.when{justify-self:end;display:flex;align-items:baseline;gap:calc(1.2*var(--u));padding-top:calc(3.6*var(--u));font-size:calc(2*var(--u))}
+.side{justify-self:end}
+.when{display:flex;justify-content:flex-end;align-items:baseline;gap:calc(1.2*var(--u));padding-top:calc(3.6*var(--u));font-size:calc(2*var(--u))}
 #clock{font-family:var(--display);font-size:calc(3.2*var(--u));font-variant-numeric:tabular-nums}
 
 /* 카드 */
@@ -117,28 +118,69 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 
 /* 큰 화면 입력칸 (pad-form.js) */
-#padForm{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(18,6,9,.92);text-align:center}
-#padForm .card{width:min(860px,94vw)}
-#padForm h2{font-family:var(--display);font-weight:400;font-size:34px}
-#padForm .big{font-family:var(--display);font-size:60px;color:var(--lantern);line-height:1.15}
-#padForm p{color:var(--muted);font-size:17px;margin-top:4px}
-#padForm .fields{display:flex;gap:14px;justify-content:center;margin:18px 0}
-#padForm input{font:inherit;font-size:26px;width:300px;padding:12px 16px;text-align:center;border-radius:16px;border:3px solid var(--dusk);background:#2a0c13;color:var(--paper)}
+#padForm{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(18,6,9,.92);text-align:center;font-size:calc(2.6*var(--u))}
+#padForm .card{width:min(calc(120*var(--u)),94vw)}
+#padForm h2{font-family:var(--display);font-weight:400;font-size:calc(5*var(--u))}
+#padForm .big{font-family:var(--display);font-size:calc(8.4*var(--u));color:var(--lantern);line-height:1.15}
+#padForm p{color:var(--muted);margin-top:.25em}
+#padForm .fields{display:flex;gap:calc(2*var(--u));justify-content:center;margin:calc(2.6*var(--u)) 0}
+#padForm input{font:inherit;font-size:calc(3.6*var(--u));width:calc(42*var(--u));padding:.45em .6em;text-align:center;border-radius:.6em;border:calc(.45*var(--u)) solid var(--dusk);background:#2a0c13;color:var(--paper)}
 #padForm input:focus{outline:none}
 #padForm input.on{border-color:var(--lantern)}
-#padForm .slots{display:flex;gap:12px;outline:none}
-#padForm .slots span{display:grid;place-items:center;width:72px;height:88px;border-radius:16px;border:4px solid var(--dusk);background:#2a0c13;font-family:var(--display);font-size:50px;line-height:1}
+#padForm .slots{display:flex;gap:calc(1.6*var(--u));outline:none}
+#padForm .slots span{display:grid;place-items:center;width:calc(10*var(--u));height:calc(12.4*var(--u));border-radius:calc(2.2*var(--u));border:calc(.6*var(--u)) solid var(--dusk);background:#2a0c13;font-family:var(--display);font-size:calc(7*var(--u));line-height:1}
 #padForm .slots .fix{border-color:transparent;background:none;color:var(--muted)}
 #padForm .slots .now{border-color:var(--lantern)}
-#padForm .keys{min-height:128px;display:flex;flex-direction:column;justify-content:flex-end}
-#padForm .row{display:flex;gap:8px;justify-content:center;margin-top:8px}
-#padForm .row button{font-family:var(--display);font-size:24px;min-width:62px;height:52px;padding:0 14px;border:3px solid transparent;border-radius:14px;background:var(--dusk);color:var(--paper);cursor:pointer}
-#padForm .row.act{margin-top:16px}
-#padForm .row.act button{font-size:20px}
+#padForm .keys{min-height:calc(18*var(--u));display:flex;flex-direction:column;justify-content:flex-end}
+#padForm .row{display:flex;gap:calc(1.1*var(--u));justify-content:center;margin-top:calc(1.1*var(--u))}
+#padForm .row button{font-family:var(--display);font-size:calc(3.4*var(--u));min-width:calc(8.6*var(--u));height:calc(7.2*var(--u));padding:0 calc(2*var(--u));border:calc(.4*var(--u)) solid transparent;border-radius:calc(1.9*var(--u));background:var(--dusk);color:var(--paper);cursor:pointer}
+#padForm .row.act{margin-top:calc(2.2*var(--u))}
+#padForm .row.act button{font-size:calc(2.9*var(--u))}
 #padForm .row button.main{background:var(--coral)}
 #padForm .row button.on{border-color:#fff;background:var(--lantern);color:var(--ink)}
-#padForm .err{min-height:1.5em;color:#ff9f95;font-size:20px;font-weight:800;margin:-6px 0 4px}
-#padForm .tip{margin-top:18px;font-size:15px}
+#padForm .err{min-height:1.5em;color:#ff9f95;font-size:calc(2.9*var(--u));font-weight:800;margin:calc(-.8*var(--u)) 0 calc(.6*var(--u))}
+#padForm .tip{margin-top:calc(2.4*var(--u));font-size:calc(2.1*var(--u))}
+
+/* 처음 화면: 카드가 있던 자리에서 학번을 받음 */
+#home.door main,#home.door footer{display:none}
+#padForm.door{top:calc(24*var(--u));background:none;padding-bottom:calc(4*var(--u))}
+#padForm.door h2{font-size:calc(6.4*var(--u))}
+#padForm.door p{color:var(--paper);font-weight:700}
+#padForm.door .slots .fix{color:var(--paper)}
+#padForm.door .err{width:fit-content;margin:calc(-1*var(--u)) auto 0;padding:.1em 1em 0;border-radius:99px;color:#fff;background:var(--coral)}
+#padForm.door .err:empty{visibility:hidden}
+
+/* 지금 하는 사람: 학번과 남은 기회 */
+#me{display:grid;justify-items:end;gap:calc(.9*var(--u));margin-top:calc(1.4*var(--u))}
+#me span{font-size:calc(2.6*var(--u));font-weight:700}
+#me b{font-family:var(--display);font-weight:400;font-size:calc(5*var(--u));line-height:1;letter-spacing:.04em}
+.chips{display:flex;gap:calc(.8*var(--u))}
+.chips svg{width:calc(4.6*var(--u));filter:drop-shadow(0 calc(.4*var(--u)) calc(.5*var(--u)) rgba(0,0,0,.5))}
+.chips .gone{opacity:.24;filter:grayscale(1)}
+
+/* 한 게임이 끝난 뒤: 점수, 순위, 남은 기회 */
+#done{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:1fr auto;outline:none;font-size:calc(2.6*var(--u));font-weight:700;
+  background:radial-gradient(ellipse at 50% 40%,#1f8a63,var(--felt) 45%,#072a1e);animation:rise .3s ease both}
+#done .top{display:flex;align-items:center;justify-content:center;gap:calc(9*var(--u));padding:calc(5*var(--u)) calc(6*var(--u)) 0}
+#done .mine{text-align:center;min-width:calc(56*var(--u))}
+#done h2{font-family:var(--display);font-weight:400;font-size:calc(4.4*var(--u))}
+#done .score{font-family:var(--display);font-size:calc(12*var(--u));line-height:1.1;color:#fff3cf;white-space:nowrap}
+#done .place{font-family:var(--display);font-size:calc(7*var(--u));line-height:1.2;color:var(--lantern)}
+#done .mine p{margin-top:calc(1*var(--u));line-height:1.45}
+#done ol{list-style:none;padding:0;width:calc(62*var(--u));font-variant-numeric:tabular-nums}
+#done li{display:grid;grid-template-columns:calc(6*var(--u)) 1fr auto;align-items:center;height:calc(7*var(--u));margin-top:calc(1*var(--u));padding:0 calc(2.6*var(--u));border-radius:calc(1.6*var(--u));background:rgba(4,28,19,.55);font-size:calc(3.2*var(--u))}
+#done li i{font-family:var(--display);font-style:normal;color:var(--lantern)}
+#done li.me{background:var(--paper);color:var(--black)} #done li.me i{color:var(--suit)}
+#done .end{display:grid;justify-items:center;gap:calc(1.8*var(--u));padding:calc(3.4*var(--u)) 0 calc(4.6*var(--u));background:rgba(20,6,10,.6);border-top:calc(.35*var(--u)) solid var(--brass)}
+#done .chips svg{width:calc(7*var(--u))}
+#done .chips .now{animation:spend .7s .5s ease both}
+#done .say{font-family:var(--display);font-weight:400;font-size:calc(5.2*var(--u));line-height:1.1}
+#done .go{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+#done.out{grid-template-rows:1fr}
+#done.out .end{align-content:center;background:none;border:0;gap:calc(4*var(--u))}
+#done.out .say{font-size:calc(9*var(--u))}
+#done.last .top + .end .say{color:var(--lantern);font-size:calc(6.4*var(--u))}
+@keyframes spend{from{opacity:1;filter:none;transform:none}40%{transform:translateY(-45%) rotate(20deg)}to{opacity:.24;filter:grayscale(1);transform:none}}
 #hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:90vw;background:rgba(26,12,16,.9);color:var(--paper);
   padding:10px 22px;border-radius:999px;font-size:17px;z-index:4;opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.show{opacity:1}
@@ -172,12 +214,13 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=8"></script>
-<script src="joycon.js?v=8"></script>
-<script src="joy-check.js?v=8"></script>
-<script src="pad-form.js?v=8"></script>
-<script src="records.js?v=8"></script>
-<script src="record-room.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="joycon.js?v=9"></script>
+<script src="joy-check.js?v=9"></script>
+<script src="pad-form.js?v=9"></script>
+<script src="turns.js?v=9"></script>
+<script src="records.js?v=9"></script>
+<script src="record-room.js?v=9"></script>
 </head>
 <body>
 
@@ -186,7 +229,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
   <header>
     <div class="status"><span class="dot" id="dot"></span><span id="statusText">준비 중</span><button class="hidBtn" id="hidTop" type="button" hidden>오른쪽 연결</button></div>
     <div id="sign"><svg id="bulbs" aria-hidden="true"></svg><h1 id="brand">카지노</h1></div>
-    <div class="when"><span id="date"></span><span id="clock">--:--</span></div>
+    <div class="side"><div class="when"><span id="date"></span><span id="clock">--:--</span></div><div id="me" hidden></div></div>
   </header>
 
   <main>
@@ -198,6 +241,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
     <span><span class="key">◀ ▶</span>고르기</span>
     <span><span class="key">A</span>시작</span>
     <span><span class="key plus">+</span>길게 누르면 홈</span>
+    <span id="other" hidden><span class="key">B</span>학번 바꾸기</span>
   </footer>
 
   <aside id="join">
@@ -223,6 +267,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
   <div id="hint" role="status"></div>
 </div>
 
+<div id="done" tabindex="-1" hidden></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -269,12 +314,13 @@ async function loadGames(){
       : 'games.json 파일의 쉼표와 따옴표를 확인하세요.';
     return;
   }
-  renderGrid(); select(0);
+  renderGrid(); select(0); showDoor();
   let id = null;                                  // 예전 화면이라 게임이 새로 읽게 한 경우 (hub-sdk.js의 renew): 고른 게임을 다시 엶
   try{ id = sessionStorage.getItem('hub-reopen'); sessionStorage.removeItem('hub-reopen'); }catch(e){}
   const again = games.findIndex(g => g.id === id);
   if (again < 0) return;
   select(again);
+  if (Turns.on) return;                           // 학번부터 넣어야 하므로 고르기만 함
   setTimeout(() => { if (!joy.connected) enterWithoutJoycon(); launch(games[again]); }, 1200);      // 조이콘이 다시 붙을 시간
 }
 
@@ -342,6 +388,7 @@ function chipStack(side, piles){           // piles: 더미마다 아래부터 �
   new ResizeObserver(draw).observe($('#sign'));
 })();
 
+const CHIP = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#c9203b"/><circle cx="24" cy="24" r="19" fill="none" stroke="#f8efdb" stroke-width="7" stroke-dasharray="9.95 9.95"/><circle cx="24" cy="24" r="12.5" fill="#f8efdb"/><path fill="#c9203b" transform="translate(15.6 15.6) scale(.7)" d="${SUIT.star}"/></svg>`;
 function select(i){
   if (!games.length) return;
   sel = clamp(i, 0, games.length - 1);
@@ -352,7 +399,7 @@ function select(i){
   const g = games[sel], best = bestScore(g.id);
   $('#detail h2').textContent = '';
   $('#detail p').textContent = g.desc || '';
-  $('#best').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#c9203b"/><circle cx="24" cy="24" r="19" fill="none" stroke="#f8efdb" stroke-width="7" stroke-dasharray="9.95 9.95"/><circle cx="24" cy="24" r="12.5" fill="#f8efdb"/><path fill="#c9203b" transform="translate(15.6 15.6) scale(.7)" d="${SUIT.star}"/></svg>`
+  $('#best').innerHTML = CHIP
     + (best != null ? `<span>최고 기록 <b>${best.toLocaleString()}</b>점</span>` : '<span>첫 기록에 도전하세요</span>');
 }
 
@@ -372,6 +419,77 @@ function move(dx, dy){
   select(n);
 }
 
+/* ---------- 한 사람에 정해진 판 수만 (turns.js, config.js의 plays) ----------
+   처음에 학번을 받고(door) → 게임을 고르고 → 본게임이 시작되면 기회가 한 번 줄고 → 끝나면 그 학번으로 저장하고 결과를 보여줌(done) */
+let me = '', door = false, begun = false, done = false, over = false, overAt = 0;      // begun: 본게임이 시작됨, done: 끝까지 함, over: 결과 화면이 떠 있음
+const chipRow = (left, now) => `<div class="chips">${Array.from({ length: Turns.max }, (_, i) => CHIP.replace('<svg', `<svg class="${i < left ? '' : i === left && now ? 'gone now' : 'gone'}"`)).join('')}</div>`;
+
+/* 연결 안내가 걷히고 아무도 하고 있지 않으면 학번 칸을 띄움. 상태가 바뀔 때마다 부름 */
+function showDoor(){
+  const want = Turns.on && games.length > 0 && !me && !current && !over && !$('#home').classList.contains('waiting');
+  if (want === door) return;
+  door = want; $('#home').classList.toggle('door', door);
+  if (!door){ PadForm.close(); return; }
+  PadForm.open({
+    cls: 'door', title: '학번을 넣어 주세요', hint: `한 사람이 게임을 ${Turns.max}번 할 수 있어요`,
+    fields: [{ id: 'sid', label: '학번', slots: Records.slots }], submit: '입장', skip: false
+  }, { activity(){ lastActivity = performance.now(); }, submit: v => signIn(v.sid), skip(){} });
+}
+function signIn(sid){
+  const bad = Records.check(sid); if (bad) return bad;
+  if (!Turns.left(sid)) return '기회를 전부 소진한 학번입니다';
+  me = sid; lastActivity = performance.now(); showDoor(); drawMe(); deal();
+}
+function signOut(){ me = ''; drawMe(); select(0); showDoor(); }
+function drawMe(){
+  const box = $('#me'); box.hidden = $('#other').hidden = !me;
+  if (me) box.innerHTML = `<b>${me}</b>${chipRow(Turns.left(me))}<span>남은 기회 ${Turns.left(me)}번</span>`;
+}
+/* 카드를 나눠 주며 홈 화면이 나타남 */
+function deal(){ const h = $('#home'); h.classList.remove('entered'); void h.offsetWidth; h.classList.add('entered'); if (games.length) select(sel); }
+
+function useTurn(){ if (me && !begun){ begun = true; Turns.use(me); } }
+/* 게임이 끝나 기록을 남길 차례. 게임이 직접 저장하는 경우에는 학번을 보내고 저장될 때까지 잠깐 기다림 */
+function finish(o, data){
+  if (over) return;
+  useTurn(); done = over = true; overAt = performance.now(); showHint('');
+  const g = current, from = Date.now(), mine = () => Records.all(g.id).filter(r => r.sid === me && r.at >= from).pop();
+  if (data) Records.add(g.id, Object.assign({}, data, { sid: me })); else toGame({ type: 'form', values: { sid: me } });
+  const wait = n => { const row = mine(); if (current !== g) return; row || n > 20 ? showDone(g, row, o.big) : setTimeout(wait, 50, n + 1); };
+  wait(0);
+}
+function showDone(g, row, big){
+  over = true; overAt = performance.now();
+  const box = $('#done'), left = Turns.left(me), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  box.replaceChildren(); box.className = (left ? '' : 'last') + (g ? '' : ' out');
+  if (g){
+    const ranks = Records.ranks(g.id), at = ranks.findIndex(r => r.sid === me), top = el('div', 'top'), mine = el('div', 'mine'), list = el('ol');
+    const text = String(row ? row.score : big || 0);
+    mine.append(el('h2', '', g.title), el('div', 'score', /^\d+$/.test(text) ? Number(text).toLocaleString() + '점' : text));
+    if (row && at >= 0){
+      const best = ranks[at].at === row.at;                  // 순위는 학번마다 가장 잘한 판으로 매김
+      mine.append(el('div', 'place', `${best ? '' : '내 순위 '}${at + 1}위`));
+      if (row.info) mine.append(el('p', '', row.info));
+      if (!best) mine.append(el('p', '', `내 최고 기록 ${ranks[at].score.toLocaleString()}점`));
+    } else mine.append(el('p', '', '기록을 저장하지 못했습니다'));
+    ranks.map((r, i) => [r, i]).filter(([, i]) => i < (at > 4 ? 4 : 5) || i === at).forEach(([r, i]) => {
+      const li = el('li', i === at ? 'me' : ''); li.append(el('i', '', i + 1), el('span', '', r.sid), el('span', '', r.score.toLocaleString())); list.append(li);
+    });
+    top.append(mine, list); box.append(top);
+  }
+  const end = el('div', 'end'), go = el('button', 'go'); go.type = 'button'; go.tabIndex = -1;
+  end.innerHTML = chipRow(left, true);
+  go.append(el('span', 'key', 'A'), left ? '다음 게임 고르기' : '처음 화면으로'); go.onclick = next;
+  end.append(el('div', 'say', left ? `남은 기회 ${left}번` : '기회를 전부 소진하였습니다'), go);
+  box.append(end); box.hidden = false; box.focus(); $('#toast').classList.remove('show');
+}
+/* 결과 화면 다음: 기회가 남았으면 홈, 다 썼으면 처음 화면 */
+function next(){
+  if (!over || $('#done').hidden || performance.now() - overAt < 900) return;         // 게임에서 누르던 버튼이 이어지지 않게
+  over = false; $('#done').hidden = true; lastActivity = performance.now();
+  if (current) exitGame(); else signOut();
+}
+
 /* ---------- 조이콘 연결 ---------- */
 let bypass = false, stickAim = false;     // stickAim: 이번 게임은 움직임 대신 스틱으로 조준
 function setStatus(){
@@ -384,10 +502,8 @@ function setStatus(){
   $('#join').hidden = !gate;
   home.classList.toggle('waiting', gate);
   if (gate) $('#hidTop').hidden = true;
-  if (was && !gate){                      // 연결 화면 → 홈 화면으로 넘어갈 때 살짝 올라오며 등장
-    home.classList.remove('entered'); void home.offsetWidth; home.classList.add('entered');
-    if (games.length) select(sel);
-  }
+  if (was && !gate) deal();               // 연결 화면 → 홈 화면
+  showDoor();
 }
 /* 게임 중에 조이콘을 쓸 수 없을 때 위에 뜨는 알림. 매 프레임 부르고, 내용이 바뀔 때만 고침 */
 let lostKey = '';
@@ -459,6 +575,7 @@ function readJoy(now){
     else if (PadForm.isOpen && DIRS.includes(k) && now > repeatAt[k]){ repeatAt[k] = now + REPEAT.next; PadForm.key(k); }
   }
   held = joy.keys;
+  if (over){ if (current && current.hold === 'side') toGame({ type: 'side', buttons: [], axes: [0, 0] }); return; }     // 결과를 보는 동안 게임에는 입력을 보내지 않음
   if (current && current.input === 'pair') sendHands(now);
   else if (joy.ready && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
   if (current && current.hold === 'side' && joy.side) toGame(Object.assign({ type: 'side' }, joy.side));
@@ -483,6 +600,8 @@ function applyPad(){
   PadForm.close();
   if (!current) return;
   const o = padOverride || {};
+  if (over) return;
+  if (o.pad === 'form' && me){ finish(o); return; }
   if (o.pad !== 'form'){ showHint(o.hint || (padOverride ? '' : current.padHint)); return; }
   showHint('');
   const done = m => { PadForm.close(); frame.focus(); toGame(m); };
@@ -518,6 +637,7 @@ function onOrientation(o){
 
 function onButton(k, down){
   if (RecordRoom.isOpen || JoyCheck.isOpen) return;
+  if (over){ homeHeld = false; if (down && k === 'A') next(); return; }
   if (k === 'HOME'){ homeHeld = down; if (down) homeDownAt = performance.now(); return; }
   if (down && current && !PadForm.isOpen) $('#hint').classList.remove('show');            // 시작하면 안내가 게임 화면을 가리지 않게
   if (k === 'CAL'){
@@ -535,6 +655,7 @@ function onButton(k, down){
     else if (k === 'UP') move(0, -1);
     else if (k === 'DOWN') move(0, 1);
     else if (k === 'A') launch(games[sel]);
+    else if (k === 'B' && me) signOut();
     return;
   }
   if (current.mode === 'compat') compatButton(k, down);
@@ -577,8 +698,8 @@ async function freshPath(path){
 
 let launchId = 0;
 async function launch(g){
-  if (!g || current) return;
-  current = g; padOverride = null; ref = null; lastPtr = null; cur = { x: .5, y: .5 };
+  if (!g || current || over || Turns.on && !me) return;
+  current = g; begun = false; padOverride = null; ref = null; lastPtr = null; cur = { x: .5, y: .5 };
   lastActivity = performance.now();
   useRightOnly(g.input !== 'pair');
   showLoading(g);
@@ -602,11 +723,12 @@ async function launch(g){
 frame.addEventListener('load', () => {
   if (!current || !frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') return;
   if (current.mode === 'compat') hideLoading();
-  toGame({ type: 'hello', game: current.id, connected: joy.ready, left: joy.left, v: JoyCon.version });
+  toGame({ type: 'hello', game: current.id, connected: joy.ready, left: joy.left, v: JoyCon.version, player: me });
 });
 
 function exitGame(msg){
   if (!current) return;
+  const ended = done; done = false; over = false; $('#done').hidden = true;
   toGame({ type: 'exit' });                     // 게임이 카메라·소리를 정리할 기회
   current = null; padOverride = null; homeHeld = false; useRightOnly(false);
   cursor.style.display = 'none'; ring.style.display = 'none';
@@ -619,6 +741,11 @@ function exitGame(msg){
     $('#stage').hidden = true;
   }, 200);
   applyPad();
+  if (me && begun){
+    begun = false; drawMe();
+    if (!Turns.left(me)){ if (!ended) showDone(); else signOut(); return; }
+    if (!ended) msg = `기회 1번을 썼습니다. 남은 기회 ${Turns.left(me)}번`;
+  }
   if (msg) toast(msg);
 }
 
@@ -628,12 +755,13 @@ window.addEventListener('message', e => {
   switch (d.type){
     case 'ready': hideLoading(); if (!PadForm.isOpen) frame.focus(); break;
     case 'exit': exitGame(); break;
+    case 'begin': useTurn(); break;
     case 'activity': lastActivity = performance.now(); break;
     case 'connect': connectMotion(d.side === 'L' || d.side === 'R' ? d.side : ''); break;
     case 'check': JoyCheck.open(); break;
     case 'center': JoyCon.centerHands(); break;
     case 'pad': { const o = Object.assign({}, d); delete o.hub; delete o.type; padOverride = o; applyPad(); break; }
-    case 'score': Records.add(current.id, d.data); break;
+    case 'score': if (me) finish({}, d.data); else Records.add(current.id, d.data); break;
   }
 });
 
@@ -704,7 +832,13 @@ function loop(now){
     if (p >= 1){ homeHeld = false; exitGame('홈으로 돌아왔습니다'); }
   } else ring.style.display = 'none';
 
-  if (current && current.input !== 'camera' && now - lastActivity > C.idleSeconds * 1000){
+  const idle = now - lastActivity > C.idleSeconds * 1000;
+  if (over && now - overAt > 20000) next();                       // 결과 화면을 두고 가도 다음 사람이 할 수 있게
+  else if (!current && !over && idle && Turns.on && !RecordRoom.isOpen && !JoyCheck.isOpen){          // 자리를 비우면 처음 화면으로
+    lastActivity = now;
+    if (me) signOut(); else if (door){ door = false; showDoor(); }   // 넣다 만 학번도 지움
+  }
+  if (current && !over && current.input !== 'camera' && idle){
     exitGame('한동안 입력이 없어서 홈으로 돌아왔습니다');
   }
   requestAnimationFrame(loop);
@@ -712,7 +846,9 @@ function loop(now){
 requestAnimationFrame(loop);
 
 /* ---------- 진행자용 키보드 ---------- */
+for (const type of ['pointermove', 'keydown']) addEventListener(type, () => { lastActivity = performance.now(); }, true);
 addEventListener('keydown', e => {
+  if (over){ e.preventDefault(); if (!e.repeat && ['Enter', 'Space', 'KeyZ', 'Escape'].includes(e.code)) next(); return; }
   if (current){ if (e.key === 'Escape') exitGame('홈으로 돌아왔습니다'); return; }
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); RecordRoom.open(games, sel, C.title); return; }
   if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); JoyCheck.open(); return; }
@@ -720,11 +856,13 @@ addEventListener('keydown', e => {
     if (e.key === 'Enter'){ e.preventDefault(); enterWithoutJoycon(); }
     return;
   }
+  if (door){ PadForm.typed(e); return; }
+  if (me && ['Escape', 'Backspace', 'KeyX'].includes(e.code)){ e.preventDefault(); if (!e.repeat) signOut(); return; }
   const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (m){ e.preventDefault(); move(m[0], m[1]); }
   else if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); launch(games[sel]); }
 });
-RecordRoom.onclose = () => select(sel);
+RecordRoom.onclose = () => { select(sel); drawMe(); };
 
 loadGames();
 setStatus();

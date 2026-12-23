@@ -283,7 +283,7 @@
   /* ---------- 전체 흐름 ---------- */
   function start(){ Sound.pick(); go('play'); V.turn = false; mine = null; panel(''); S = R.newGame(); quiet(tutorial().then(play)); }
   const play = () => quiet((async () => {
-    S = R.newGame(memo('first')); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
+    Hub.begin(); S = R.newGame(memo('first')); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
     for (let st = 0; st < R.STAGES.length; st++){
       if (!await match(st)){
         V.face = 'laugh'; Sound.lose(); Sound.laugh(); await wait(900);

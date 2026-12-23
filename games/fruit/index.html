@@ -770,7 +770,7 @@ function startPC(){
     if (shake>0){ ctx.translate(rand(-shake,shake), rand(-shake,shake)); shake*=0.86; if(shake<0.4)shake=0; }
 
     if (scene==='tutorial') tutUpdate(dt);
-    else if (scene==='ready'){ ready -= dt; if (ready<=0){ scene='play'; sendPad('play'); } }
+    else if (scene==='ready'){ ready -= dt; if (ready<=0){ scene='play'; sendPad('play'); Hub.begin(); } }
     else if (scene==='play'){
       if (quitT > 0) quitT -= dt;
       if (resumeT > 0){ resumeT -= dt; if (resumeT<=0) sendPad('play'); }

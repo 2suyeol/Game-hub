@@ -35,7 +35,7 @@
 
   function open(d, callbacks){
     close(); def = d; cb = callbacks; openedAt = performance.now();
-    box = el('div'); box.id = 'padForm';
+    box = el('div', d.cls); box.id = 'padForm';
     const card = el('div', 'card'); box.append(card);
     card.append(el('h2', '', d.title || '입력'));
     if (d.big) card.append(el('div', 'big', d.big));
@@ -77,18 +77,18 @@
     const input = el('div', 'slots'), F = { f, input, pick: '', raw: '' };
     input.tabIndex = 0; input.setAttribute('role', 'group');
     input.addEventListener('focus', () => { if (fi !== i) setField(i); });
-    input.addEventListener('keydown', e => {
-      e.stopPropagation(); cb.activity();
-      const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
-      e.preventDefault();
-      if (e.key === 'Backspace') erase();
-      else if (e.repeat) return;
-      else if (n){ const raw = F.raw + n[1], p = Records.pick(raw); if (p != null) choose(F, p, raw); }
-      else if (e.key === 'Enter') next();
-      else if (e.key === 'Escape') cb.skip();
-    });
+    input.addEventListener('keydown', typed);
     line.append(input); return F;
+  }
+  function typed(e){                                                   // 학번 칸에 노트북 키보드로 칠 때
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.code === 'KeyR' || e.code === 'KeyJ') return;       // R과 J는 관리자 화면과 조이콘 점검
+    const F = fields[fi], n = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    e.stopPropagation(); e.preventDefault(); cb.activity();
+    if (e.key === 'Backspace') erase();
+    else if (e.repeat) return;
+    else if (n){ const raw = F.raw + n[1], p = Records.pick(raw); if (p != null) choose(F, p, raw); }
+    else if (e.key === 'Enter') next();
+    else if (e.key === 'Escape') cb.skip();
   }
   const freeOf = f => f.slots.filter(s => s.length > 1);
   const isFull = F => F.pick.length === freeOf(F.f).length;
@@ -145,7 +145,8 @@
     const left = fields.findIndex(F => F.f.slots && !isFull(F));
     if (left >= 0){ setField(left); err.textContent = `${fields[left].f.label}을 끝까지 골라 주세요`; return; }
     if (fields.length && !Object.values(values).some(Boolean)){ setField(0); err.textContent = `${fields[0].f.label || '내용'}을 넣어 주세요`; return; }
-    cb.submit(values);
+    const no = cb.submit(values);                                        // 받을 수 없는 값이면 까닭이 돌아옴
+    if (no && box){ fields.forEach(F => { if (F.f.slots) F.pick = F.raw = ''; }); setField(0); err.textContent = no; }
   }
 
   // 조이콘 입력
@@ -161,5 +162,5 @@
       c = Math.min(rows[r].length - 1, Math.floor(at * rows[r].length)); paint();
     }
   }
-  window.PadForm = { open, close, key, compose, get isOpen(){ return !!box; } };
+  window.PadForm = { open, close, key, compose, typed, get isOpen(){ return !!box; } };
 })();

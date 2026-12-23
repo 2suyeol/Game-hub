@@ -190,7 +190,7 @@ function judgePractice(t, diff, err, late){
   foot('A', !passed ? '다시 하기' : idx < PRACTICE.length - 1 ? '다음 연습' : '진짜 시작');
   beep(passed ? 784 : 240, .2);
 }
-function startReal(){ JoyGuide.hide(); practice = false; targets = roll(ROUNDS, 'real'); idx = total = perfects = 0; ready(); }
+function startReal(){ Hub.begin(); JoyGuide.hide(); practice = false; targets = roll(ROUNDS, 'real'); idx = total = perfects = 0; ready(); }
 function finish(){
   go('entry');
   view({ title: `${total.toLocaleString()}점`, sub: `완벽 ${perfects}번` });

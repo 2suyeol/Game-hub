@@ -9,7 +9,7 @@ const aimSmoother=new PhoneInput.AimSmoother(),timing=PhoneInput.timing;
 let shown=null,target=null,stopped=false,manualPaused=false,lastFrame=0,active=false,autoFire=true;
 // 입력 상태
 let reference=null,sample=null,sampleAt=-1e9,pointerAt=-1e9,connected=true;
-let firing=false,fireCount=0,controllerVersion=1,lastPhase="",recorded=true;
+let firing=false,fireCount=0,controllerVersion=1,lastPhase="",recorded=true,begun=false;
 
 // 노트북 조작: 마우스(트랙패드)나 방향키로 조준. 조이콘을 크게 움직이면 조이콘으로 돌아감
 let laptop=!Hub.inHub,laptopFrom=null;
@@ -200,6 +200,8 @@ function animate(now){
     blockReason:view.available===false?"3D 그래픽 연결을 복구하는 중입니다.":manualPaused?(laptop?"X 키를":"B를")+" 누르면 이어서 진행합니다.":"조준을 기다리는 중입니다. 조이콘을 움직이면 자동으로 이어집니다."});
   if(before!=="over"&&game.phase==="over")recorded=!Hub.inHub;   // 새로 끝난 판 (게임 센터 밖에는 입력칸이 없음)
   if(game.phase==="countdown"&&before!=="countdown"&&before!=="paused")view.clearEffects();
+  const real=!game.tut&&["countdown","playing","paused"].includes(game.phase);      // 연습이 아닌 본게임
+  if(real&&!begun)Hub.begin();begun=real;
   view.accept(events);
   const locked=active&&!blocked&&game.phase==="playing"?game.target(aimAt,aspect):null;
   guide(now,events,aspect);

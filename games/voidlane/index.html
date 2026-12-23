@@ -1802,7 +1802,8 @@ function render(){
    축제 에디션 전용
    ========================================================= */
 function festEnd(reason){S.mode='result';S.endReason=reason;S.menuT=0;S.idle=0;S.lasers.length=0;AU.duck(false);BGM.set(reason==='clear'?'clear':'over');}
-function goName(){if(S.score<=0){toTitle();return;}S.mode='name';S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=sidBlank();S.iniPos=SIDFREE[0];S.nameRaw='';if(nameEl)nameEl.value='';}
+const PLAYER=()=>!!(window.Hub&&Hub.player);      // 게임 센터가 이미 학번을 알고 있으면 묻지 않음
+function goName(){if(S.score<=0&&!PLAYER()){toTitle();return;}S.mode='name';if(PLAYER())Hub.setPad('form',{big:num(S.score)});S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=sidBlank();S.iniPos=SIDFREE[0];S.nameRaw='';if(nameEl)nameEl.value='';}
 function submitName(name){
   if(S.mode!=='name')return;
   const n=onlyDigits(name!==undefined?name:(nameEl?nameEl.value:S.nameBuf));
@@ -1927,10 +1928,10 @@ function drawResult(){
   ctx.font='900 64px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,220);
   if(S.score>0){ctx.font='900 26px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,290);}
   ctx.font='700 19px '+KFONT;ctx.fillStyle='#bfd0f5';ctx.fillText((STG()+1)+'스테이지  ·  '+S.ship.name+'  ·  레벨 '+S.lv,W/2,340);
-  if(S.menuT>40){if(isTouch){ctx.font='800 20px '+KFONT;ctx.fillStyle='#fff';ctx.fillText('터치해서 계속',W/2,H-60);}else legend([[PB('shot'),S.score>0?'학번 남기기':'처음으로']],H-60);}
+  if(S.menuT>40){if(isTouch){ctx.font='800 20px '+KFONT;ctx.fillStyle='#fff';ctx.fillText('터치해서 계속',W/2,H-60);}else legend([[PB('shot'),PLAYER()?'다음':S.score>0?'학번 남기기':'처음으로']],H-60);}
   ctx.globalAlpha=1;
 }
-function drawNameEntry(){
+function drawNameEntry(){if(PLAYER())return;
   dim(0.84);ctx.textAlign='center';ctx.textBaseline='middle';
   glowText('학번을 남겨주세요',W/2,80,'900 40px '+KFONT,'#ffffff','#3fd8ff',14);
   ctx.font='900 34px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,142);
@@ -2322,7 +2323,7 @@ toTitle();
 if(!HEADLESS&&window.requestAnimationFrame)requestAnimationFrame(frame);
 
 /* 테스트/디버그용 헤드리스 API */
-window.VL={get S(){return S;},start(seed,rank){startGame(seed);if(rank){S.rank=rank;}return S;},step,cont:doContinue,nextLoop,nextStage,STAGES,BOSSDEFS,toTitle,
+window.VL={get S(){return S;},submitName,start(seed,rank){startGame(seed);if(rank){S.rank=rank;}return S;},step,cont:doContinue,nextLoop,nextStage,STAGES,BOSSDEFS,toTitle,
   consts:{W,H,EB_CAP,PB_CAP,FX_CAP,IT_CAP,GAUGE_MAX,BOSS_TIMEOUT,EXTENDS},STAGE,EN,BOSSDEF,segDist,
   SAVE,META,UPG,TUT,SHIPS,openSelect,startShip(seed,id,rank){startGame(seed,id);if(rank)S.rank=rank;return S;},press:onPress,chooseCard,rerollCards,startTutorial,tutSkip,buyMeta,gainExp,applyUpg,expNeed,
   EVO,FEST,FCFG,ADMIN,tick,pad,usePad,joyTut,joyT,JN,get padCustom(){return padCustom;},startFestTut,festTutDone,get festFromTut(){return festFromTut;},PB,get PADMAP(){return PADMAP;},get PADROT(){return PADROT;},openPadCfg,topList,rankOf,festEnd,goName,submitName,startDemo,openAdmin,adminAdjust,adminAct,festIdle,IDLE,_:{useBomb,cancelBullets,spawnBoss,nextPhase,killEnemy,eShot,spawnEnemy,hitPlayer,openCards,rollCards,evoReady,burstAt}};

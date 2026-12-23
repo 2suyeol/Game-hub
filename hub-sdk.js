@@ -16,6 +16,8 @@
  *   Hub.on('formSkip', () => {})               // 입력 없이 넘어가기
  *
  *   Hub.ready()                 // 로딩이 끝나면 꼭 호출 (로딩 화면이 걷힘)
+ *   Hub.begin()                 // 연습이 끝나고 본게임이 시작될 때 꼭 호출 (이때 기회가 한 번 줄어듦. config.js의 plays)
+ *   Hub.player                  // 처음 화면에서 넣은 학번. 있으면 setPad('form')을 부르자마자 'form'으로 이 학번이 오고, 결과는 게임 센터가 보여줌
  *   Hub.exit()                  // 게임이 스스로 홈으로 돌아갈 때
  *   Hub.submitScore({sid, score})   // 게임 센터가 기록을 저장. 게임 안에 순위표도 보여주려면 records.js의 Records.add를 대신 씀
  *   Hub.activity()              // 카메라 게임 등에서 "아직 누가 하고 있음"을 알림
@@ -32,7 +34,7 @@
  */
 (function(){
   const inHub = window.parent !== window;
-  const NEEDS = 8;            // 게임들이 필요로 하는 게임 센터 버전 (index.html의 v 숫자). 게임이 게임 센터의 새 기능을 쓰게 되면 함께 올림
+  const NEEDS = 9;            // 게임들이 필요로 하는 게임 센터 버전 (index.html의 v 숫자). 게임이 게임 센터의 새 기능을 쓰게 되면 함께 올림
   const listeners = {};
   const streams = [];
 
@@ -47,7 +49,9 @@
     inHub,
     on(type, fn){ (listeners[type] = listeners[type] || []).push(fn); return Hub; },
     off(type, fn){ listeners[type] = (listeners[type] || []).filter(f => f !== fn); return Hub; },
+    player: '',
     ready(){ send({ type: 'ready' }); },
+    begin(){ send({ type: 'begin' }); },
     exit(){ inHub ? send({ type: 'exit' }) : console.info('[Hub] 홈으로 나가기 (개발 모드에서는 무시)'); },
     submitScore(data){ send({ type: 'score', data }); },
     activity(){ send({ type: 'activity' }); },
@@ -79,6 +83,7 @@
     if (!d || d.hub !== 1) return;
     if (d.type === 'exit') stopCameras();
     if (d.type === 'hello' && !(d.v >= NEEDS) && renew(d.game)) return;
+    if (d.type === 'hello') Hub.player = d.player || '';
     emit(d.type, d);
   });
 

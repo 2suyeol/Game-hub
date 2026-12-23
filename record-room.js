@@ -1,6 +1,6 @@
 /*
  * record-room.js — 관리자 화면. 홈 화면에서 노트북 키보드의 R을 누르면 열림
- * 게임별 순위 보기, 학번 찾기, 기록 고치기·추가·지우기, 파일로 저장, 비우기. 조이콘으로는 열거나 조작할 수 없음
+ * 게임별 순위 보기, 학번 찾기, 기록 고치기·추가·지우기, 파일로 저장, 비우기, 학번마다 쓴 기회 보고 돌려주기. 조이콘으로는 열거나 조작할 수 없음
  * 비밀번호(숫자 4자리)는 이 브라우저에만 저장됨. 구경하는 사람이 장난으로 여는 것을 막는 용도
  */
 (function(){
@@ -11,6 +11,7 @@
   const two = n => String(n).padStart(2, '0');
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${two(d.getHours())}:${two(d.getMinutes())}`; };
   const id = () => games[sel].id, pt = n => n.toLocaleString() + '점';
+  const turns = () => sel === games.length;                      // 왼쪽 목록의 마지막 '쓴 기회'를 보는 중
   const front = () => box.querySelector('nav button[aria-current=true]').focus();
 
   const css = `
@@ -26,6 +27,7 @@
 #room nav{display:flex;flex-direction:column;gap:.35em;padding:1em .8em;overflow:auto;border-right:1px solid #4a2029}
 #room nav button{display:flex;justify-content:space-between;gap:.6em;text-align:left;background:none}
 #room nav button[aria-current=true]{background:var(--felt)}
+#room nav .turns{margin-top:.6em;border-top:1px solid #4a2029;border-radius:0 0 .6em .6em;padding-top:.9em}
 #room nav small{color:var(--muted);font-size:.85em;white-space:nowrap}
 #room section{display:flex;flex-direction:column;min-height:0;padding:1em 1.4em}
 #room .bar{display:flex;align-items:center;gap:.5em;margin-bottom:.7em}
@@ -88,12 +90,23 @@
       b.setAttribute('aria-current', i === sel); b.append(el('small', '', Records.ranks(g.id).length + '명')); nav.append(b);
     });
 
+    if (Turns.on){
+      const b = btn('turns', '쓴 기회', () => { sel = games.length; hot = null; draw(); front(); });
+      b.setAttribute('aria-current', turns()); b.append(el('small', '', Turns.all().length + '명')); nav.append(b);
+    }
+
     const sec = el('section'), bar = el('div', 'bar'), wrap = el('div', 'scroll');
-    [['rank', '순위'], ['log', '모든 판']].forEach(([m, t]) => { const b = btn('', t, () => { mode = m; draw(); }); b.setAttribute('aria-pressed', mode === m); bar.append(b); });
+    if (!turns()) [['rank', '순위'], ['log', '모든 판']].forEach(([m, t]) => { const b = btn('', t, () => { mode = m; draw(); }); b.setAttribute('aria-pressed', mode === m); bar.append(b); });
     const look = el('input'); look.placeholder = look.ariaLabel = '학번 찾기'; look.inputMode = 'numeric'; look.autocomplete = 'off'; look.maxLength = 10; look.value = find;
     look.addEventListener('input', () => { find = look.value.trim(); fill(wrap); wrap.scrollTop = 0; });
-    const one = btn('red', '이 게임만 비우기', () => askClear(games[sel])); one.disabled = !Records.all(id()).length;
-    bar.append(look, btn('gold', '기록 추가', () => edit(null)), one);
+    bar.append(look);
+    if (turns()){
+      const all = btn('gold', '모두 돌려주기', () => giveBack(() => Turns.clear(), '모든 학번의 기회를 돌려줬습니다')); all.disabled = !Turns.all().length;
+      bar.append(all);
+    } else {
+      const one = btn('red', '이 게임만 비우기', () => askClear(games[sel])); one.disabled = !Records.all(id()).length;
+      bar.append(btn('gold', '기록 추가', () => edit(null)), one);
+    }
     fill(wrap); sec.append(bar, wrap);
     if (undo){
       const u = el('div', 'undo'); u.setAttribute('role', 'status');
@@ -105,6 +118,10 @@
   }
 
   function fill(wrap){
+    if (turns()){
+      const list = Turns.all().filter(t => t.sid.includes(find));
+      wrap.replaceChildren(list.length ? turnTable(list) : el('p', 'none', find ? '이 학번은 아직 기회를 쓰지 않았습니다' : '아직 기회를 쓴 사람이 없습니다')); return;
+    }
     const rows = (mode === 'rank' ? Records.ranks(id()) : Records.all(id()).sort((a, b) => b.at - a.at)).map((r, i) => [r, i]).filter(([r]) => r.sid.includes(find));
     wrap.replaceChildren(rows.length ? table(rows) : el('p', 'none', find ? '이 학번의 기록이 없습니다' : '아직 기록이 없습니다'));
   }
@@ -128,6 +145,22 @@
     });
     return t;
   }
+  /* 학번마다 쓴 기회. 게임이 중간에 끊겼을 때 돌려줌 */
+  function turnTable(list){
+    const t = el('table'), h = el('tr'), th = el('thead'), tb = el('tbody');
+    [['학번'], ['쓴 기회', 'r'], ['남은 기회', 'r'], [''], ['마지막으로 한 시각'], ['']].forEach(([s, c]) => h.append(el('th', c, s)));
+    th.append(h); t.append(th, tb);
+    list.forEach(r => {
+      const tr = el('tr'), td = el('td', 'r');
+      const some = btn('', '1번 돌려주기', () => giveBack(() => Turns.give(r.sid), `학번 ${r.sid}에게 기회 1번을 돌려줬습니다`));
+      const every = btn('', '모두 돌려주기', () => giveBack(() => Turns.give(r.sid, Turns.max), `학번 ${r.sid}의 기회를 모두 돌려줬습니다`));
+      for (const b of [some, every]) b.setAttribute('aria-label', `${r.sid} ${b.textContent}`);
+      td.append(some, every);
+      tr.append(el('td', '', r.sid), el('td', 'r', r.used + '번'), el('td', 'pt r', r.left + '번'), el('td', 'wide'), el('td', '', when(r.at)), td); tb.append(tr);
+    });
+    return t;
+  }
+  function giveBack(go, text){ const old = Turns.snapshot(); go(); undo = { back: () => Turns.restore(old), text }; draw(); front(); }
   const bare = r => { const { plays, ...row } = r; return row; };       // 순위표에서 온 줄에는 판 수가 붙어 있음
 
   /* 가운데 뜨는 창. fields가 있으면 숫자를 넣는 칸이 생기고, 엔터나 main 단추로 submit을 부름 */
@@ -190,8 +223,8 @@
   /* 비우기는 되돌릴 수 없으므로 한 번 더 물어봄 */
   function askClear(g){
     const n = g ? Records.all(g.id).length : Records.snapshot().length;
-    modal({ title: `${g ? g.title : '모든 게임'}의 기록 ${n}개를 지울까요?`, note: '지우면 되돌릴 수 없습니다. 필요하면 먼저 파일로 저장하세요.',
-      actions: [btn('gold', '파일로 저장', download), btn('red', '지우기', () => { Records.clear(g ? g.id : undefined); undo = hot = null; draw(); front(); })] });
+    modal({ title: `${g ? g.title : '모든 게임'}의 기록 ${n}개를 지울까요?`, note: '지우면 되돌릴 수 없습니다. 필요하면 먼저 파일로 저장하세요.' + (g || !Turns.on ? '' : ' 쓴 기회도 모두 처음으로 돌아갑니다.'),
+      actions: [btn('gold', '파일로 저장', download), btn('red', '지우기', () => { Records.clear(g ? g.id : undefined); if (!g) Turns.clear(); undo = hot = null; draw(); front(); })] });
   }
 
   /* 엑셀에서 바로 열리는 CSV. 게임마다 한 사람에 한 줄 */
@@ -214,7 +247,7 @@
     const ask = box.querySelector('.ask');
     if (e.key === 'Escape'){ e.preventDefault(); ask ? ask.shut() : close(); return; }
     if (!ask && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement.closest('nav')){
-      e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : games.length - 1)) % games.length; hot = null; draw(); front();
+      const n = games.length + (Turns.on ? 1 : 0); e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; hot = null; draw(); front();
     }
   }, true);
 

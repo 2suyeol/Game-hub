@@ -619,7 +619,7 @@ function beginAudio(){
 
   $('hudScore').style.display='block';
   $('hudAcc').style.display='block';
-  S.screen = 'play';
+  S.screen = 'play'; Hub.begin();
 }
 const songTime = () => (S.actx.currentTime - S.startedAt) + S.segStart + S.offset;
 
