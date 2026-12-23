@@ -375,6 +375,7 @@
 </div>
 
 <script src="../../hub-sdk.js"></script>
+<script src="../../joy-guide.js"></script>
 <script type="module">
 import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
@@ -841,7 +842,7 @@ function backToMenu(){
 }
 function abortToMenu(){
   try{ S.source && S.source.stop(); }catch(e){}
-  S.screen='menu'; S.tut=null;
+  S.screen='menu'; S.tut=null; JoyGuide.hide();
   $('hudScore').style.display='none'; $('hudAcc').style.display='none';
   $('tuneTab').style.display='none';
   $('menu').classList.remove('hidden');
@@ -1194,76 +1195,41 @@ function cutBy(hand,n,p,R,thr){
 
 /* ---------- 튜토리얼: 멈춘 큐브 → 화살표 → 날아오는 큐브 → (어려움) 폭탄 ----------
    준비 화면에서 도구가 보이면 시작하고, 끝나면 준비 화면으로 돌아가 카운트다운.
-   폭탄을 뺀 단계는 먼저 시범(demo)을 보여주고 같은 큐브로 따라 하게 한다. 오래 막히면 시범을 다시 보여준다 */
+   어떻게 휘두르는지는 사람 그림(joy-guide.js)으로 알려준다. 오래 막히면 다음 단계로 넘어간다 */
 let needTut=true;
 function startTut(now){
-  const color = S.mode==='color';
   S.tut={ i:-1, since:now, msg:'', msgAt:-1e9, steps:[
-    { title:'왼손으로 베기', sub:color ? '왼쪽 큐브를 왼손 도구로 빠르게 베세요' : '왼쪽 큐브를 왼손으로 빠르게 휘둘러 베세요', notes:[{hand:'L',col:1,row:1}] },
-    { title:'오른손으로 베기', sub:color ? '큐브와 같은 색의 도구로 베어야 합니다' : '큐브와 칼날의 색이 같은 손으로 베어야 합니다', notes:[{hand:'R',col:2,row:1}] },
-    ...(S.dirCheck ? [{ title:'화살표 방향대로', sub:'화살표가 가리키는 쪽으로 그어 베세요', notes:[{hand:'L',col:1,row:1,dir:'down'},{hand:'R',col:2,row:1,dir:'right'}] }] : []),
-    { title:'박자에 맞춰 베기', sub:'날아온 큐브가 네모 틀에 딱 닿을 때 베세요', fly:true, notes:[{hand:'L',col:1,row:1},{hand:'R',col:2,row:1}] },
-    ...(S.diff.bomb ? [{ title:'폭탄 피하기', sub:'빨간 테두리 폭탄은 건드리지 말고 3초만 버티세요', hold:3000, notes:[{bomb:true,col:1,row:1}] }] : [])
+    { text:'왼손으로 베기', notes:[{hand:'L',col:1,row:1}] },
+    { text:'오른손으로 베기', notes:[{hand:'R',col:2,row:1}] },
+    ...(S.dirCheck ? [{ text:'화살표 방향으로', notes:[{hand:'L',col:1,row:1,dir:'down'},{hand:'R',col:2,row:1,dir:'right'}] }] : []),
+    { text:'네모 틀에 닿을 때 베기', fly:true, notes:[{hand:'L',col:1,row:1},{hand:'R',col:2,row:1}] },
+    ...(S.diff.bomb ? [{ text:'폭탄은 피하기', hold:3000, notes:[{bomb:true,col:1,row:1}] }] : [])
   ]};
   S.screen='tut'; nextTut(now);
 }
 function nextTut(now){
-  const T=S.tut; T.i++; T.again=false;
-  const s=T.steps[T.i];
-  if(!s){ T.demo=false; T.doneAt=now; return; }
-  setTut(now, !s.hold);
-}
-function setTut(now,demo){                            // demo: 시범, 아니면 따라 하기
-  const T=S.tut, s=T.steps[T.i];
-  T.demo=demo; T.since=T.moved=now; T.msg='';
-  T.notes=s.notes.map((n,k)=>({ ...n, at: now+(s.fly?1800:1300)+k*(s.fly?1700:1300), done:false }));
-}
-function stepDemo(now,s,W,H,R){
-  const T=S.tut;
-  for(const n of T.notes){
-    const q=project(COLX[n.col],ROWY[n.row],0,W,H), d=n.dir?DIRS[n.dir]:DIRS.down, a=now-n.at, col=S.colors[n.hand];
-    if(!n.done){
-      const dt=s.fly?-a/1000:0;
-      if(s.fly && dt<=APPROACH) cutFrame(q,R);
-      if(dt<=APPROACH) drawCube(n,project(COLX[n.col],ROWY[n.row],dt,W,H),R);
-      if(a>=0){ n.done=true; spawnShards(q,R,col,d); S.fx.push({x:q.x,y:q.y,r:R*0.5,life:1,color:col,perfect:true}); sfx('cut'); }
-    }
-    if(a<-800 || a>450) continue;
-    // 시범 칼날: 기다렸다가 큐브를 지나가며 한 번에 긋는다
-    const k=Math.max(0,Math.min(1,(a+130)/260)), x=q.x+d.x*(k-.5)*R*2.6, y=q.y+d.y*(k-.5)*R*2.6;
-    const side=n.hand==='L'?-1:1, vx=d.x?0:side, vy=d.x?1:0, L=R*1.15;   // 손잡이가 있는 쪽
-    ctx.save(); ctx.lineCap='round'; ctx.shadowColor=col; ctx.shadowBlur=24;
-    if(k>0){ ctx.globalAlpha=.35; ctx.strokeStyle=col; ctx.lineWidth=R*.5; ctx.beginPath(); ctx.moveTo(q.x-d.x*R*1.3,q.y-d.y*R*1.3); ctx.lineTo(x,y); ctx.stroke(); }
-    ctx.globalAlpha=1; ctx.strokeStyle=col; ctx.lineWidth=14; ctx.beginPath(); ctx.moveTo(x-vx*L*.8,y-vy*L*.8); ctx.lineTo(x+vx*L,y+vy*L); ctx.stroke();
-    ctx.shadowBlur=0; ctx.strokeStyle='#fff'; ctx.lineWidth=5; ctx.stroke();
-    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+vx*L,y+vy*L,R*.2,0,Math.PI*2); ctx.fill();
-    ctx.font=`700 ${Math.round(H*.032)}px 'Pretendard',sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText(n.hand==='L'?'왼손':'오른손', x+vx*(L+R*.75), y+vy*(L+R*.45)); ctx.restore();
-  }
-  if(now>T.notes[T.notes.length-1].at+1000) setTut(now,false);
+  const T=S.tut, s=T.steps[++T.i];
+  if(!s){ T.doneAt=now; return; }
+  T.since=T.moved=now; T.msg='';
+  T.notes=s.notes.map((n,k)=>({ ...n, at: now+1800+k*1700, done:false }));
 }
 function cutFrame(q,R){                               // 베는 순간에 큐브가 꼭 맞는 틀
   const z=R*1.5;
   ctx.save(); ctx.strokeStyle='#E8ECF2'; ctx.lineWidth=3; ctx.setLineDash([10,8]); ctx.strokeRect(q.x-z/2,q.y-z/2,z,z); ctx.restore();
 }
 function endTut(){
-  needTut=false; S.tut=null;
+  needTut=false; S.tut=null; JoyGuide.hide();
   S.screen='ready'; S.ready={ okSince:0, countStart:0, since:performance.now(), lastBeep:-1 };
 }
 function stepTut(now,W,H){
   const T=S.tut, s=T.steps[T.i], R=W*S.rad, thr=S.sens*W;
   const say=m=>{ T.msg=m; T.msgAt=now; };
   if(!s){
-    tutText(W,H,'연습 끝','곧 음악이 시작됩니다');
-    if(now-T.doneAt>1500) endTut();
+    JoyGuide.hide(); tutText(W,H,'연습 끝!');
+    if(now-T.doneAt>1200) endTut();
     return;
   }
-  const count=`연습 ${T.i+1} / ${T.steps.length}`;
-  if(T.demo){
-    tutText(W,H,s.title,s.sub,count,T.again?'한 번 더 보여드릴게요':'시범 · 먼저 보세요');
-    stepDemo(now,s,W,H,R); return;
-  }
-  if(!s.hold && now-T.moved>16000){ T.again=true; setTut(now,true); return; }
+  if(!s.hold && now-T.moved>25000){ nextTut(now); return; }
   for(const n of T.notes){
     if(n.done) continue;
     const dt = s.fly ? (n.at-now)/1000 : 0;
@@ -1273,7 +1239,7 @@ function stepTut(now,W,H){
       const hit=['L','R'].some(h=>{ const b=S.blade[h]; if(!b) return false;
         const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
         return distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) < R*0.8; });
-      if(hit){ if(now-T.msgAt>700) sfx('bomb'); T.since=now; say('폭탄에 닿았어요. 옆으로 비키세요'); }
+      if(hit){ if(now-T.msgAt>700) sfx('bomb'); T.since=now; say('폭탄이에요! 비키세요'); }
       drawBomb(p,R); continue;
     }
     if(now-T.since>500 && Math.abs(dt)<=W_GOOD){
@@ -1282,27 +1248,23 @@ function stepTut(now,W,H){
         n.done=true; T.moved=now; spawnShards(p,R,S.colors[n.hand],S.swing[n.hand]);
         S.fx.push({x:p.x,y:p.y,r:R*0.5,life:1,color:S.colors[n.hand],perfect:true}); sfx('cut'); continue;
       }
-      if(own==='dir') say('방향이 달라요. 화살표 쪽으로 그어보세요');
-      else if(other) say('반대쪽 손이에요. 큐브와 같은 색으로 베세요');
+      if(own==='dir') say('화살표 방향으로!');
+      else if(other) say('반대쪽 손으로!');
     }
-    if(dt < -W_MISS){ n.at=now+1900; say('타이밍을 놓쳤어요. 다시 날아옵니다'); continue; }
+    if(dt < -W_MISS){ n.at=now+1900; say('한 번 더!'); continue; }
     if(s.fly) cutFrame(project(COLX[n.col],ROWY[n.row],0,W,H),R);
     drawCube(n,p,R);
   }
-  const left = s.hold ? Math.max(0,Math.ceil((s.hold-(now-T.since))/1000)) : 0;
-  tutText(W,H,s.title, now-T.msgAt<1500 ? T.msg : s.sub, count + (left?`  ·  ${left}초`:''), s.hold?'폭탄에 닿지 마세요':'이제 따라 해보세요!');
+  const left = s.hold ? Math.max(0,Math.ceil((s.hold-(now-T.since))/1000)) : 0, next = T.notes.find(n=>!n.done && !n.bomb);
+  if(next) JoyGuide.show({ arm:next.hand, dir:next.dir||'down', color:S.colors[next.hand], text:s.text, at:next.hand==='L'?'left':'right', size:42 }); else JoyGuide.hide();
+  tutText(W,H, now-T.msgAt<1500 ? T.msg : s.hold ? `${s.text}  ${left}` : '', `${T.i+1} / ${T.steps.length}   ·   B 건너뛰기`);
   if(s.hold ? now-T.since>s.hold : T.notes.every(n=>n.done)) nextTut(now);
 }
-function tutText(W,H,title,sub,step,tag){
+function tutText(W,H,title,step){
   ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
   const line=(t,y,size,w,c)=>{ ctx.font=`${w} ${Math.round(H*size)}px 'Pretendard',sans-serif`; ctx.fillStyle=c; ctx.fillText(t,W/2,H*y); };
-  if(step) line(step,0.07,0.026,600,'#A7B0BE');
-  line(title,0.135,0.065,700,'#E8ECF2'); line(sub,0.205,0.034,500,'#E8ECF2');
-  if(tag){                                           // 지금이 시범인지 내 차례인지
-    const show=S.tut.demo, w=H*.34, h=H*.056, y=H*.27; ctx.fillStyle=show?'#FFD34A':'#2F9A6B';
-    ctx.beginPath(); ctx.roundRect(W/2-w/2,y-h/2,w,h,h/2); ctx.fill(); line(tag,0.27,0.03,700,show?'#1F1A08':'#fff');
-  }
-  line('B 또는 Space를 누르면 건너뜁니다',0.95,0.024,400,'#A7B0BE');
+  if(step) line(step,0.07,0.028,600,'#A7B0BE');
+  if(title) line(title,0.155,0.06,800,'#E8ECF2');
   ctx.restore();
 }
 function updatePlay(W,H){
@@ -1411,7 +1373,7 @@ function drawShards(){
   }
 }
 function drawBlades(){
-  if(S.screen==='menu' || S.screen==='result' || S.tut&&S.tut.demo) return;   // 시범 중에는 시범 칼날만
+  if(S.screen==='menu' || S.screen==='result') return;
   for(const h of ['L','R']){
     const b=S.blade[h]; if(!b) continue;
     const col=S.colors[h], hx=b.dx*b.len/2, hy=b.dy*b.len/2;

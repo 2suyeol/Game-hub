@@ -13,8 +13,7 @@
   <div class="aim" id="aim" hidden aria-label="조이콘 조준점"><span></span></div>
   <div class="lead" id="lead" hidden><span id="leadText"></span></div>
   <div class="alert" id="alert" role="status" hidden></div>
-  <svg class="joy" id="joy" viewBox="-60 -110 120 200" aria-hidden="true" hidden><g id="joyBody"><rect x="-31" y="-86" width="62" height="16" rx="6" fill="#5a1a20"/><rect x="-31" y="-78" width="62" height="150" rx="24" fill="#e4485a" stroke="#ffb3bc" stroke-width="2"/><g id="joyX"><circle cy="-54" r="8"/><text y="-50">X</text></g><g id="joyA"><circle cx="16" cy="-38" r="8"/><text x="16" y="-34">A</text></g><g id="joyB"><circle cy="-22" r="8"/><text y="-18">B</text></g><g><circle cx="-16" cy="-38" r="8"/><text x="-16" y="-34">Y</text></g><circle cy="14" r="13" fill="#2a1216" stroke="#ffb3bc" stroke-width="2"/></g></svg>
-  <div class="tut-panel" id="tutPanel" role="status" hidden><em id="tutTag"></em><span id="tutStep"></span><strong id="tutTitle"></strong><p id="tutText"></p><small id="tutSkip"></small></div>
+  <div class="tut-panel" id="tutPanel" role="status" hidden><span id="tutStep"></span><small id="tutSkip"></small></div>
   <div class="combo-label" id="comboLabel" hidden></div>
   <aside class="flight-readout" aria-label="전방 전투 정보"><span>조준 상태</span><strong id="targetReadout">전방 스캔 중</strong><small id="rangeReadout">함대 전진 · 반시계 순항</small></aside>
   <aside class="solar-nav" aria-label="태양계 북쪽에서 내려다본 반시계 순항 지도">
@@ -36,5 +35,5 @@
   <section class="renderer-error" id="rendererError" hidden role="alert"><span class="eyebrow">GRAPHICS CHECK</span><h2>3D 화면을 확인해주세요</h2><p id="rendererMessage">그래픽 연결을 복구하는 중입니다. 복구되면 게임이 이어집니다.</p></section>
   <footer class="status-bar"><span id="statusText" role="status">조준 대기</span><span class="coordinates">X <b id="xValue">—</b> / Y <b id="yValue">—</b></span></footer>
 </main>
-<script src="../../hub-sdk.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
+<script src="../../hub-sdk.js"></script><script src="../../joy-guide.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
 </body></html>

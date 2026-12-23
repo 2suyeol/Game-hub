@@ -27,7 +27,7 @@ body{font-family:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;fo
 #meName{left:2.4%;top:84.6%;font-size:2.7em;color:#e6d8c2}
 #count{left:3%;top:57%;width:20.5%;text-align:right;font-size:2.7em;line-height:1.4}
 #count i{font-style:normal}
-kbd,#tut b{text-shadow:none}
+kbd{text-shadow:none}
 .g{color:var(--gold)}.j{color:var(--red)}
 /* 고르기 */
 .pick{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5em;border:0;font:inherit;font-size:3.5em;line-height:1;color:var(--bone);background:#150b1ce0;border-radius:.4em;padding:.46em .7em;white-space:nowrap;cursor:pointer}
@@ -49,12 +49,7 @@ kbd,#tut b{text-shadow:none}
 #gain.go{animation:gain 1.25s ease-out both}
 @keyframes gain{0%{opacity:0;transform:translate(-50%,.35em) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-.4em)}}
 /* 연습 */
-#tut{left:50%;top:1.6em;transform:translateX(-50%);display:flex;align-items:center;gap:1.4em;white-space:nowrap}
-#tut b{font-size:3.6em;padding:.24em .8em .18em;border-radius:9em;background:#ffd34a;color:#1f1a08}
-#tut.go b{background:#2f9a6b;color:#fff}
-#tut span{font-size:2.6em}
-#joy{right:5%;top:50%;width:14em;height:36em;overflow:visible}
-#joy .on circle{fill:#ffd34a}#joy .on text{fill:#2a1216}
+#tut{left:50%;top:.8em;transform:translateX(-50%);font-size:2.6em;white-space:nowrap}
 /* 가운데 판: 시작, 아이템 소개, 두 배 도전, 결과 */
 #panel{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.6em;text-align:center;background:radial-gradient(ellipse at center,#0b0710b8,#0b0710f2)}
 #panel.low{justify-content:flex-end;padding-bottom:7em;background:linear-gradient(#0b071000 34%,#0b0710ee 74%)}
@@ -81,6 +76,7 @@ kbd,#tut b{text-shadow:none}
 @media (prefers-reduced-motion:reduce){#gain.go{animation-duration:.01s;animation-delay:1.2s}}
 </style>
 <script src="../../hub-sdk.js"></script>
+<script src="../../joy-guide.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -97,10 +93,7 @@ kbd,#tut b{text-shadow:none}
   <div id="say" role="status"><p></p></div>
   <div id="keys" class="shade" hidden></div>
   <div id="gain" class="shade"></div>
-  <div id="tut" class="shade" hidden><b></b><span>B: 건너뛰기</span></div>
-  <svg id="joy" viewBox="-60 -110 120 200" aria-hidden="true" hidden><rect x="-31" y="-86" width="62" height="16" rx="6" fill="#5a1a20"/><rect x="-31" y="-78" width="62" height="150" rx="24" fill="#e4485a" stroke="#ffb3bc" stroke-width="2"/>
-    <g font-family="sans-serif" font-size="10" font-weight="800" text-anchor="middle" fill="#ffd9de"><g><circle cy="-54" r="8" fill="#2a1216"/><text y="-50">X</text></g><g id="joyA"><circle cx="16" cy="-38" r="8" fill="#2a1216"/><text x="16" y="-34">A</text></g><g><circle cy="-22" r="8" fill="#2a1216"/><text y="-18">B</text></g><g><circle cx="-16" cy="-38" r="8" fill="#2a1216"/><text x="-16" y="-34">Y</text></g></g>
-    <circle cy="16" r="17" fill="#2a1216"/><circle id="joyS" cy="16" r="11" fill="#5c3a42" stroke="#ffb3bc" stroke-width="2"/></svg>
+  <div id="tut" class="shade" hidden>B 건너뛰기</div>
   <div id="panel" hidden></div>
 </div>
 <script src="rules.js"></script>

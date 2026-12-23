@@ -4,7 +4,7 @@
  *   <script src="../../hub-sdk.js"></script>
  *
  *   Hub.on('pointer', ({x, y, speed}) => {})   // 조이콘 조준 위치 (0~1), 휘두르는 속도 (화면 비율/초)
- *   Hub.on('button',  ({key, down}) => {})     // key: 'A' 'B' 'UP' 'DOWN' 'LEFT' 'RIGHT'
+ *   Hub.on('button',  ({key, down, left}) => {})  // key: 'A' 'B' 'UP' 'DOWN' 'LEFT' 'RIGHT', left: 왼쪽 조이콘인지
  *   Hub.on('motion',  ({a, b, g}) => {})       // 조이콘 방향 (도). a 좌우, b 상하, g는 항상 0
  *   Hub.on('exit',    () => {})                // 홈으로 나가기 직전
  *   Hub.on('calibrate', ({a, b}) => {})        // X로 조준을 맞췄을 때의 기울기

@@ -81,31 +81,18 @@ Hub.on("formSkip",()=>{recorded=true;game.needTutorial=true;updatePad(true);});
 Hub.on("exit",()=>{stopped=true;try{view.dispose();}catch{}});
 
 /* 튜토리얼: 규칙은 game-engine.js, 여기서는 안내만 */
-/* 시범: 가짜 조준점(ghost)이 적을 찾아가 쏘는 모습을 보여줌 */
-let ghost=null,ghostLock=0;
-function demoInput(dt,aspect){
-  const t=game.tut;
-  if(!ghost)ghost={x:.5,y:.6};
-  if(t.t<.05)ghostLock=0;
-  const e=game.enemies[0],p=e&&SpaceMath.project(e.position,aspect);
-  if(p&&t.t>(t.step===2?1.4:1)&&t.kills<t.goal){const k=1-Math.exp(-dt*3.2);ghost.x+=(p.x-ghost.x)*k;ghost.y+=(p.y-ghost.y)*k;}
-  ghostLock=game.target(ghost,aspect)?ghostLock+dt:0;
-  return{point:ghost,firing:t.step===1&&ghostLock>.35};
-}
 const TUT=[
-  ["겨누기",()=>(laptop?"마우스나 방향키로":"조이콘을 움직여")+" 동그라미를 적에게 맞추면 저절로 쏩니다"],
-  ["빨리 쏘기",()=>"튼튼한 적은 두 번! 겨눈 채 "+(laptop?"클릭이나 스페이스를":"A 버튼을")+" 누르고 있으세요"],
-  ["막아내기",()=>"가까이 오기 전에 맞히세요. 진짜 게임은 다섯 번 놓치면 끝나요"]
+  {move:"aim",text:"적을 겨누기"},
+  {move:"aim",hold:"A",text:"겨눈 채 A 누르고 있기"},
+  {move:"aim",hold:"A",text:"가까이 오기 전에 맞히기"}
 ];
 function skipTutorial(){manualPaused=false;game.endTutorial();}
 function tutorialUi(){
-  const t=game.tut;$("tutPanel").hidden=!t||game.phase!=="playing";if(!t)return;
-  const s=TUT[t.step];
-  $("tutPanel").classList.toggle("is-demo",!!t.demo);$("tutTag").hidden=!s;$("tutTag").textContent=t.demo?"시범 · 먼저 보세요":"이제 따라 해보세요!";
-  $("tutStep").textContent=s&&t.demo?`연습 ${t.step+1} / ${TUT.length}`:s?`연습 ${t.step+1} / ${TUT.length} · ${Math.min(t.kills,t.goal)} / ${t.goal}대`:"연습 완료";
-  $("tutTitle").textContent=s?s[0]:"준비가 끝났습니다";
-  $("tutText").textContent=!s?"곧 60초 실전이 시작됩니다.":t.missed&&t.stall<3.5?"놓쳤어요. 괜찮아요, 노란 동그라미를 친 적을 노려보세요":s[1]();
-  $("tutSkip").textContent=(laptop?"X 키":"B")+": 건너뛰기";
+  const t=game.tut,on=!!t&&game.phase==="playing";$("tutPanel").hidden=!on;
+  if(on&&TUT[t.step])JoyGuide.show(TUT[t.step]);else JoyGuide.hide();
+  if(!on)return;
+  $("tutStep").textContent=t.done?"연습 끝!":`${t.step+1} / ${TUT.length}   ·   ${Math.min(t.kills,t.goal)} / ${t.goal}대`;
+  $("tutSkip").textContent=(laptop?"X 키":"B")+" 건너뛰기";
 }
 
 function updatePad(force){
@@ -169,13 +156,11 @@ function animate(now){
   const dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;lastFrame=now;
   moveByKeys(dt);
   // 마우스는 가만히 두어도 조준이 유지됨
-  const demo=!!(game.tut&&game.tut.demo&&game.phase==="playing");
   const inputAge=laptop?0:Math.min(now-sampleAt,now-pointerAt);
   active=!!((connected||laptop)&&target&&inputAge<timing.inputGrace&&!document.hidden);
   if(!active){shown=null;}
   else shown=aimSmoother.step(dt);
-  const rect=$("gameCanvas").getBoundingClientRect(),aspect=rect.width/rect.height,show=demo?demoInput(dt,aspect):null,aimAt=show?show.point:shown;
-  if(!demo)ghost=null;
+  const rect=$("gameCanvas").getBoundingClientRect(),aspect=rect.width/rect.height,aimAt=shown;
   if(aimAt){
     $("aim").style.left=(Math.max(.02,Math.min(.98,aimAt.x))*100)+"%";
     $("aim").style.top=(Math.max(.04,Math.min(.96,aimAt.y))*100)+"%";
@@ -193,17 +178,17 @@ function animate(now){
   const blocked=manualPaused||document.hidden||view.available===false;
   const isFiring=active&&firing&&inputAge<timing.fireGrace+200;
   const freshAim=active&&inputAge<timing.fireGrace;
-  $("aim").hidden=!active&&!demo;$("aim").classList.toggle("is-ghost",demo);
+  $("aim").hidden=!active;
   const before=game.phase;
   // 기록 입력 중에는 A로 재시작되지 않도록 발사 입력을 막음
   const holdForForm=game.phase==="over"&&!recorded;
-  const events=game.tick(dt,{active:active||demo,point:aimAt,firing:demo?show.firing:holdForForm?false:isFiring,freshAim:freshAim||demo,autoFire,fireCount:holdForForm?game.lastFireCount:fireCount,controllerVersion,aspect,blocked,
+  const events=game.tick(dt,{active,point:aimAt,firing:holdForForm?false:isFiring,freshAim,autoFire,fireCount:holdForForm?game.lastFireCount:fireCount,controllerVersion,aspect,blocked,
     blockReason:view.available===false?"3D 그래픽 연결을 복구하는 중입니다.":manualPaused?(laptop?"X 키를":"B를")+" 누르면 이어서 진행합니다.":"조준을 기다리는 중입니다. 조이콘을 움직이면 자동으로 이어집니다."});
   if(before!=="over"&&game.phase==="over")recorded=!Hub.inHub;   // 새로 끝난 판 (게임 센터 밖에는 입력칸이 없음)
   if(game.phase==="countdown"&&before!=="countdown"&&before!=="paused")view.clearEffects();
   view.accept(events);
-  const locked=(active||demo)&&!blocked&&game.phase==="playing"?game.target(aimAt,aspect):null;
-  guide(now,events,aspect,aimAt,demo,show&&show.firing||firing);
+  const locked=active&&!blocked&&game.phase==="playing"?game.target(aimAt,aspect):null;
+  guide(now,events,aspect);
   $("aim").classList.toggle("is-locked",!!locked);
   $("aim").classList.toggle("is-firing",events.some(e=>e.type==="shot"));
   $("targetReadout").textContent=locked?"조준 완료!":game.phase==="playing"?"전방 목표 "+game.enemies.length+"대":"전방 스캔 중";
@@ -219,10 +204,10 @@ function animate(now){
   if(game.phase==="playing")Hub.activity();
   gameUi();updatePad(false);requestAnimationFrame(animate);
 }
-/* 노려야 할 적 표시, 놓침 알림, 조이콘 그림 */
+/* 노려야 할 적 표시, 놓침 알림 */
 let alertUntil=0,alertTip=false;
 function say(text,ms,tip){$("alert").textContent=text;alertUntil=performance.now()+ms;alertTip=!!tip;}
-function guide(now,events,aspect,aimAt,demo,isFiring){
+function guide(now,events,aspect){
   const playing=game.phase==="playing",t=game.tut,since=60-game.time;
   // 가장 가까운 적: 연습과 처음 15초에는 늘, 그 뒤로는 위험할 때만
   let e=null;if(playing&&!(t&&t.done))for(const q of game.enemies)if(!e||q.depth<e.depth)e=q;
@@ -232,10 +217,6 @@ function guide(now,events,aspect,aimAt,demo,isFiring){
   if(!t&&events.some(v=>v.type==="escape")&&game.phase==="playing")say(`놓쳤어요! 남은 방어막 ${game.lives}칸`,1500);
   if(events.some(v=>v.type==="launch")&&!t&&since<1)say(laptop?"적을 겨누면 저절로 쏩니다 · 누르고 있으면 더 빨리":"적을 겨누면 저절로 쏩니다 · A를 누르고 있으면 더 빨리",5000,true);
   $("alert").hidden=now>alertUntil||!playing||!!t;$("alert").classList.toggle("is-tip",alertTip);
-  // 조이콘 그림은 연습 중에만
-  const joy=!laptop&&playing&&t&&!t.done;$("joy").toggleAttribute("hidden",!joy);
-  if(joy){const a=aimAt?Math.max(-42,Math.min(42,(aimAt.x-.5)*95)):0;$("joyBody").setAttribute("transform",`rotate(${a.toFixed(1)} 0 70)`);
-    $("joyA").setAttribute("class",t.step===1&&(isFiring||!demo&&(now/300&1))?"on":"");}
 }
 function startOrResume(){
   if(!active)return;

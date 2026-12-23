@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap">
 <script src="../../hub-sdk.js"></script>
+<script src="../../joy-guide.js"></script>
 <style>
 :root{
   --paper:#F2EEE6; --ink:#1B1E1A; --green:#1F4A38; --green-lit:#2F7A5B;
@@ -526,22 +527,9 @@ function startPC(){
 
   /* ---------- 튜토리얼 ----------
      0 조준 맞추기 → 1 휘두르기 → 2 노란 선 → 3 폭탄 피하기 → 4 끝, 바로 한 판 시작.
-     1~3은 먼저 시범(show)을 보여주고, 같은 상황에서 따라 하게(go) 한다. 오래 막히면 시범을 다시 보여준다. */
+     동작은 조이콘 그림(joy-guide.js)으로만 알려준다. 오래 막히면 다음 단계로 넘어간다. */
   let tut = null, ready = 0;
-  const TUT_TEXT = [
-    null,
-    ['빠르게 휘둘러 자르기', '조이콘을 칼처럼 빠르게 휘두르면 과일이 잘려요'],
-    ['노란 선을 따라 자르기', '노란 선과 같은 방향으로 자르면 점수가 훨씬 커요'],
-    ['폭탄 피하기', '폭탄은 건드리지 말고 과일만 자르세요. 천천히 움직이면 안 잘려요'],
-  ];
-  // 시범 동작: [도착 x, 도착 y, 걸리는 시간(초), 자르는 동작인지]
-  const DEMO = [
-    null,
-    [[.16,.68,.7,0], [.5,.42,.2,1], [.84,.68,.2,1], [.84,.68,.8,0]],
-    [[.22,.56,.7,0], [.46,.56,.18,1], [.66,.32,.7,0], [.66,.80,.2,1], [.66,.80,.8,0]],
-    [[.30,.34,.7,0], [.30,.78,.2,1], [.38,.36,.6,0], [.62,.36,.8,0], [.70,.34,.3,0], [.70,.78,.2,1], [.70,.78,.8,0]],
-  ];
-  const STALL = 14;
+  const STALL = 25;
   function startTutorial(){
     ref = null;                              // 사람이 바뀌었으니 조준부터 다시 맞춤
     tut = {step:0, t:0, items:[], msg:'', msgT:0};
@@ -553,100 +541,59 @@ function startPC(){
   }
   function tutItems(n){
     const u = U(), F = (x, y, k, o) => Object.assign({x:W*x, y:H*y, r:k.r*1.25*u, c:k.c, inc:k.in, rot:0, line:0, cut:false}, o);
-    return n===1 ? [F(.30,.56,FR[0]), F(.50,.45,FR[2]), F(.70,.56,FR[3])]
-      : n===2 ? [F(.34,.56,FR[0],{guided:true, line:0}), F(.66,.56,FR[2],{guided:true, line:Math.PI/2})]
-      : n===3 ? [F(.30,.56,FR[1]), F(.50,.56,{c:'#22262A', in:'#3A4148', r:32},{bomb:true}), F(.70,.56,FR[4])]
+    return n===1 ? [F(.30,.46,FR[0]), F(.50,.34,FR[2]), F(.70,.46,FR[3])]
+      : n===2 ? [F(.34,.44,FR[0],{guided:true, line:0}), F(.66,.44,FR[2],{guided:true, line:Math.PI/2})]
+      : n===3 ? [F(.30,.44,FR[1]), F(.50,.44,{c:'#22262A', in:'#3A4148', r:32},{bomb:true}), F(.70,.44,FR[4])]
       : [];
   }
-  function tutStep(n){ tut.step = n; tut.again = false; tutShow(); }
-  function tutShow(){
-    tut.phase = tut.step >= 1 && tut.step <= 3 ? 'show' : 'go';
-    tut.t = tut.msgT = tut.stall = tut.seg = tut.segT = 0;
-    tut.items = tutItems(tut.step); tut.g = {x:W/2, y:H*.6, fx:W/2, fy:H*.6}; tut.trail = [];
-  }
+  function tutStep(n){ tut.step = n; tut.t = tut.msgT = tut.stall = 0; tut.items = tutItems(n); trail.length = 0; if (n > 1) blip(660, .15, 'triangle', .2); }
   function tutSay(s){ tut.msg = s; tut.msgT = 2.4; }
-  function tutDemo(dt){
-    const d = DEMO[tut.step][tut.seg], g = tut.g;
-    if (!d){ tut.phase = 'go'; tut.t = 0; tut.items = tutItems(tut.step); trail.length = 0; blip(660, .15, 'triangle', .2); return; }
-    tut.segT += dt;
-    const k = clamp(tut.segT/d[2], 0, 1), e = k*k*(3-2*k), ox = g.x, oy = g.y;
-    g.x = g.fx + (W*d[0]-g.fx)*e; g.y = g.fy + (H*d[1]-g.fy)*e;
-    tut.trail.push({x:g.x, y:g.y, t:performance.now()});
-    if (d[3]) for (const m of tut.items)
-      if (!m.cut && !m.bomb && segDist(m.x, m.y, ox, oy, g.x, g.y) < m.r){ m.cut = true; blip(760, .09, 'triangle', .14); }
-    if (k >= 1){ tut.seg++; tut.segT = 0; g.fx = g.x; g.fy = g.y; }
-  }
   function tutUpdate(dt){
     tut.t += dt; tut.msgT -= dt;
     if (tut.step===0){ if (ref) tutStep(1); return; }
-    if (tut.step===4){ if (tut.t > 1.8) endTutorial(); return; }
-    if (tut.phase==='show'){ tutDemo(dt); return; }
+    if (tut.step===4){ if (tut.t > 1.2) endTutorial(); return; }
     if (tut.t < .5) return;                  // 앞 단계의 휘두르기가 이어지지 않게
-    if ((tut.stall += dt) > STALL){ tut.again = true; tutShow(); return; }
+    if ((tut.stall += dt) > STALL){ tutStep(tut.step+1); return; }
     for (const m of tut.items){
       if (m.cut || vel <= SLICE_VEL || segDist(m.x, m.y, prev.x, prev.y, cur.x, cur.y) >= m.r + 12) continue;
       if (m.bomb){
         shake = 14; blip(90, .3, 'sawtooth', .22);
         tut.items = tutItems(3); tut.t = 0;
-        tutSay('폭탄을 잘랐어요! 진짜 게임이라면 '+LETHAL_LV+'단계부터 여기서 끝나요. 다시!');
+        tutSay('폭탄이에요! 다시');
         return;
       }
       if (m.guided){
         const norm = a => ((a % Math.PI) + Math.PI) % Math.PI;
         let d = Math.abs(norm(Math.atan2(cur.y-prev.y, cur.x-prev.x)) - norm(m.line));
         if (d > Math.PI/2) d = Math.PI - d;
-        if (d >= 0.42){ if (tut.msgT < 1.8) tutSay('방향이 달라요. 노란 선과 같은 방향으로 그어보세요'); continue; }
+        if (d >= 0.42){ if (tut.msgT < 1.8) tutSay('노란 선 방향으로!'); continue; }
       }
       m.cut = true; tut.stall = 0; blip(760, .09, 'triangle', .2);
     }
     if (tut.items.every(m => m.cut || m.bomb)) tutStep(tut.step+1);
   }
-  // 화면 아래에서 커서 쪽을 가리키는 조이콘 그림 (어깨 버튼 쪽이 화면을 향함)
-  function drawJoy(tx, ty, hlX, alpha){
-    const u = U(), x = W/2, y = H*0.93, a = clamp(Math.atan2(tx-x, y-ty)*.8, -.9, .9), s = 1.05*u;
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.strokeStyle='rgba(255,211,74,.45)'; ctx.lineWidth=3*u; ctx.setLineDash([10*u,9*u]);
-    ctx.beginPath(); ctx.moveTo(x+Math.sin(a)*92*s, y-Math.cos(a)*92*s); ctx.lineTo(tx,ty); ctx.stroke(); ctx.setLineDash([]);
-    ctx.translate(x,y); ctx.rotate(a); ctx.scale(s,s);
-    ctx.fillStyle='#5a1a20'; roundRect(-31,-84,62,14,6); ctx.fill();
-    ctx.fillStyle='#E4485A'; roundRect(-31,-78,62,150,24); ctx.fill(); ctx.strokeStyle='#FFB3BC'; ctx.lineWidth=2; ctx.stroke();
-    for (const [bx,by,l] of [[0,-54,'X'],[14,-40,'A'],[0,-26,'B'],[-14,-40,'Y']]){
-      const on = hlX && l==='X', r = on ? 10+Math.sin(performance.now()/130)*2 : 6.5;
-      ctx.fillStyle = on ? '#FFD34A' : '#2A1216'; ctx.beginPath(); ctx.arc(bx,by,r,0,7); ctx.fill();
-      ctx.fillStyle = on ? '#2A1216' : '#FFD9DE'; ctx.font='800 '+(on?12:8)+'px Pretendard, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(l,bx,by+.5);
-    }
-    ctx.fillStyle='#2A1216'; ctx.beginPath(); ctx.arc(0,8,13,0,7); ctx.fill(); ctx.strokeStyle='#FFB3BC'; ctx.lineWidth=2; ctx.stroke();
-    ctx.restore();
+  // 지금 해야 하는 동작
+  function tutGuide(){
+    const n = tut.step, line = n===2 && tut.items.find(m => !m.cut);
+    return n===0 ? {move:'aim', tap:'X', text:'가운데를 가리키고 X', size:38}
+      : n===1 ? {move:'swing', text:'빠르게 휘두르기'}
+      : n===2 ? {move:'swing', dir: line && line.line ? 'down' : 'side', text:'노란 선 방향으로'}
+      : {move:'swing', text:'폭탄은 피하기'};
   }
   function drawTutorial(now){
-    const u = U(), show = tut.phase==='show';
+    const u = U();
     ctx.fillStyle='#0F1512'; ctx.fillRect(0,0,W,H);
-    if (tut.step===4){
-      txt('연습 끝!', W/2, H*0.44, 56*u, '#EDEBE4', 800);
-      txt('이제 진짜로 시작합니다', W/2, H*0.44+50*u, 28*u, '#FFB98A', 600);
-      return;
-    }
-    txt('연습 ' + (tut.step+1) + ' / 4   ·   B를 누르면 건너뛰기', W/2, 40*u, 19*u, 'rgba(237,235,228,.6)', 600);
+    if (tut.step===4){ JoyGuide.hide(); txt('연습 끝!', W/2, H*0.5, 60*u, '#EDEBE4', 800); return; }
+    JoyGuide.show(tutGuide());
+    txt((tut.step+1) + ' / 4   ·   B 건너뛰기', W/2, 44*u, 20*u, 'rgba(237,235,228,.6)', 600);
     if (tut.step===0){
-      txt('조준 맞추기', W/2, 96*u, 46*u, '#EDEBE4', 800);
-      txt('조이콘의 어깨 버튼(R) 쪽으로 화면 가운데를 가리키고', W/2, 146*u, 26*u, '#EDEBE4', 600);
-      txt('X 버튼을 누르세요 (왼쪽 조이콘은 ▲)', W/2, 184*u, 26*u, '#FFD34A', 800);
-      const p = 1+Math.sin(now/200)*.12;
-      ctx.strokeStyle='#FFD34A'; ctx.lineWidth=4*u;
-      ctx.beginPath(); ctx.arc(W/2, H/2, 26*u*p, 0, 7); ctx.stroke();
-      ctx.beginPath(); ctx.arc(W/2, H/2, 5*u, 0, 7); ctx.fillStyle='#FFD34A'; ctx.fill();
-      drawJoy(W/2, H/2+30*u, true, 1);
+      const p = 1+Math.sin(now/200)*.12, y = H/2;
+      ctx.strokeStyle='#FFD34A'; ctx.lineWidth=5*u;
+      ctx.beginPath(); ctx.arc(W/2, y, 34*u*p, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W/2, y, 7*u, 0, 7); ctx.fillStyle='#FFD34A'; ctx.fill();
       return;
     }
-    const s = TUT_TEXT[tut.step];
-    txt(s[0], W/2, 94*u, 46*u, '#EDEBE4', 800);
-    txt(s[1], W/2, 138*u, 25*u, 'rgba(237,235,228,.9)', 600);
-    if (tut.step===3) txt('1·2단계는 -10점, '+LETHAL_LV+'단계부터는 자르면 바로 끝!', W/2, 176*u, 25*u, '#FF8F78', 800);
-    // 지금이 시범인지, 내 차례인지
-    const tag = show ? (tut.again ? '한 번 더 보여드릴게요' : '시범 · 먼저 보세요') : '이제 따라 해보세요!', tw = (show?230:262)*u;
-    ctx.fillStyle = show ? '#FFD34A' : '#2F9A6B'; roundRect(W/2-tw/2, H*0.285, tw, 42*u, 21*u); ctx.fill();
-    txt(tag, W/2, H*0.285+29*u, 22*u, show ? '#1F1A08' : '#fff', 800);
-
+    if (tut.step===3) txt(LETHAL_LV+'단계부터는 폭탄을 자르면 바로 끝!', W/2, 100*u, 30*u, '#FF8F78', 800);
     for (const m of tut.items){
       if (m.cut){
         ctx.strokeStyle='rgba(90,210,150,.95)'; ctx.lineWidth=4*u; ctx.fillStyle='rgba(47,154,107,.28)';
@@ -654,22 +601,10 @@ function startPC(){
         txt('✓', m.x, m.y+13*u, 38*u, '#8CF0BE', 800);
       } else drawWhole(m);
     }
-    const g = tut.g, c = show ? g : cur;
-    drawJoy(c.x, c.y, false, show ? 1 : .55);
-    if (show){
-      while (tut.trail.length && now-tut.trail[0].t > 260) tut.trail.shift();
-      ctx.lineCap='round';
-      for (let i=1;i<tut.trail.length;i++){
-        const a = i/tut.trail.length, p = tut.trail[i-1], q = tut.trail[i];
-        ctx.strokeStyle='rgba(255,211,74,'+(a*.9).toFixed(2)+')'; ctx.lineWidth=(3+a*10)*u;
-        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
-      }
-      ctx.fillStyle='#FFD34A'; ctx.beginPath(); ctx.arc(g.x,g.y,11*u,0,7); ctx.fill();
-    }
     if (tut.msgT > 0){
       ctx.font='800 '+26*u+'px Pretendard, sans-serif'; const mw = ctx.measureText(tut.msg).width + 50*u;
-      ctx.fillStyle='rgba(120,28,14,.94)'; roundRect(W/2-mw/2, H*0.70, mw, 54*u, 14*u); ctx.fill();
-      txt(tut.msg, W/2, H*0.70+36*u, 26*u, '#fff', 800);
+      ctx.fillStyle='rgba(120,28,14,.94)'; roundRect(W/2-mw/2, H*0.17, mw, 54*u, 14*u); ctx.fill();
+      txt(tut.msg, W/2, H*0.17+36*u, 26*u, '#fff', 800);
     }
   }
 
@@ -908,9 +843,9 @@ function startPC(){
     else { game.draw(); drawResult(); }
 
     $('#hint').hidden = scene!=='home' && !manage;       // 진행자용 키 안내는 처음 화면에서만
-    const watching = scene==='tutorial' && tut && tut.phase!=='go';          // 시범 중에는 내 커서를 숨김
-    if (scene==='play' || scene==='tutorial' && !watching) drawTrail(now);
-    if (scene!=='entry' && scene!=='result' && !manage && !watching) drawCursor();
+    if (scene!=='tutorial') JoyGuide.hide();
+    if (scene==='play' || scene==='tutorial') drawTrail(now);
+    if (scene!=='entry' && scene!=='result' && !manage) drawCursor();
 
     if (scene==='play' && quitT>0){
       ctx.fillStyle='rgba(15,21,18,.75)';

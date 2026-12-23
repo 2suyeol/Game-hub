@@ -9,7 +9,7 @@
  *   A·ZR = A,  B = B,  X = 조준 맞추기,  + = 홈
  *   왼쪽 조이콘은 같은 자리 버튼: ▶·ZL = A,  ▼ = B,  ▲ = 조준 맞추기,  − = 홈
  *
- *   JoyCon.poll(dt) → { connected, motion, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b }
+ *   JoyCon.poll(dt) → { connected, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b }
  *   a, b는 폰 방향 센서와 같은 약속의 각도(도): a는 왼쪽으로 돌리면 +, b는 위로 들면 +
  */
 (function(){
@@ -18,7 +18,7 @@
     (window.HUB_CONFIG || {}).joycon);
   const DEAD = .35, STALE_MS = 1500;
   const pads = new Map();                 // HIDDevice → 상태
-  let yaw = 0, pitch = 0;
+  let yaw = 0, pitch = 0, left = false;  // left: 마지막에 누른 조이콘이 왼쪽인지
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- WebHID ---------- */
@@ -140,7 +140,7 @@
     for (const [dev, st] of pads){
       if (now - st.at < STALE_MS){
         motion = connected = true;
-        st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy);
+        st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
       } else if (dev.opened && now - st.setupAt > 3000){             // 보고가 멈추면 다시 켜봄
         st.setupAt = now; setup(dev).catch(() => {});
       }
@@ -150,7 +150,7 @@
     for (const g of list){
       if (!g || !g.connected) continue;
       if (motion && /057e|joy-con/i.test(g.id)) continue;            // WebHID로 이미 읽는 조이콘
-      connected = true; stick(...readGamepad(g, keys));
+      const n = keys.size; connected = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = /joy-con \(l\)|2006/i.test(g.id);
     }
     const mag = Math.hypot(sx, sy);
     if (mag > DEAD){
@@ -160,7 +160,7 @@
       if (sx > .5) keys.add('RIGHT'); if (sx < -.5) keys.add('LEFT');
       if (sy > .5) keys.add('UP');    if (sy < -.5) keys.add('DOWN');
     }
-    return { connected, motion, keys, a: ((yaw % 360) + 360) % 360, b: pitch };
+    return { connected, motion, left, keys, a: ((yaw % 360) + 360) % 360, b: pitch };
   }
 
   window.JoyCon = {

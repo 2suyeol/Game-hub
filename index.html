@@ -437,8 +437,9 @@ function onButton(k, down){
     else if (k === 'A') launch(games[sel]);
     return;
   }
+  if (down) $('#hint').classList.remove('show');            // 시작하면 안내가 게임 화면을 가리지 않게
   if (current.mode === 'compat') compatButton(k, down);
-  else toGame({ type: 'button', key: k, down });
+  else toGame({ type: 'button', key: k, down, left: joy.left });
 }
 
 /* ---------- 게임 실행 / 종료 ---------- */
@@ -502,7 +503,7 @@ async function launch(g){
 frame.addEventListener('load', () => {
   if (!current || !frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') return;
   if (current.mode === 'compat') hideLoading();
-  toGame({ type: 'hello', game: current.id, connected: joy.connected });
+  toGame({ type: 'hello', game: current.id, connected: joy.connected, left: joy.left });
 });
 
 function exitGame(msg){

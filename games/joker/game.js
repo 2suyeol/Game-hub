@@ -1,6 +1,6 @@
 /*
  * game.js — 조커 룰렛의 진행과 조작
- * 흐름: 시작 화면 → 시범 → 따라 하기 → 딜러 1 → (두 배 도전?) → 딜러 2 → (두 배 도전?) → 딜러 3 → 기록
+ * 흐름: 시작 화면 → 연습 → 딜러 1 → (두 배 도전?) → 딜러 2 → (두 배 도전?) → 딜러 3 → 기록
  */
 (function(){
   const R = Rules, V = Scene.V, $ = id => document.getElementById(id);
@@ -153,11 +153,11 @@
       else if (w.sel) say(w.sel === 'me' ? (w.tut || '금화면 기세 +1과 한 번 더, 조커면 내 하트 −1') : (w.tut || `조커면 딜러 하트 −${1 + S.me.heat}, ${S.dl.cap ? '금화면 딜러 기세 +1' : '금화면 차례가 넘어가요'}`));
       else say(w.tut || '내 차례예요. 이 카드를 누가 받을까요?');
     }
+    if (w.must) JoyGuide.show(w.sel === w.must ? { tap: 'A', at: 'right', size: 40 } : { stick: w.must === 'me' ? 'down' : 'up', at: 'right', size: 40 });
     if (w.mode === 'two') document.querySelectorAll('.opts button').forEach((b, i) => b.classList.toggle('on', i === w.sel));
   }
   function key(k){
     const w = waiting, now = performance.now();
-    if (w && w.mode === 'show') return;
     if (k === 'B'){ if (tutoring) skipTutorial(); return; }
     if (scene === 'menu'){ if (k === 'A' && now - since > 400) start(); return; }
     if (scene === 'rank'){ if (k === 'A' && now - since > 600) menu(); return; }
@@ -180,7 +180,7 @@
     const w = waiting; if (!w || w.mode !== 'turn') return;
     if (w.sel === null){ say('▲ 딜러에게, ▼ 나에게. 먼저 골라주세요.'); return; }
     if (typeof w.sel === 'number'){ if (!R.canUse(S, 'me', S.me.items[w.sel])){ Sound.pick(); return; } Sound.pick(); done({ item: w.sel }); return; }
-    if (w.must && w.sel !== w.must){ say(w.must === 'me' ? '이번에는 ▼로 "내가 뒤집기"를 골라보세요.' : '이번에는 ▲로 "딜러에게 넘기기"를 골라보세요.'); Sound.move(); return; }
+    if (w.must && w.sel !== w.must){ Sound.move(); return; }
     Sound.pick(); done({ target: w.sel });
   }
   // 조이콘을 위로 휙 들어 올리면 뒤집기 (누구에게 줄지 고른 뒤에만)
@@ -224,28 +224,19 @@
     say(''); await ask('ok', 14); panel('');
   }
 
-  /* ---------- 연습: 시범을 먼저 보여주고 같은 카드로 따라 하기 ---------- */
+  /* ---------- 연습: 바로 직접 해보고, 동작은 조이콘 그림(joy-guide.js)으로 알려줌 ---------- */
   let tutoring = false;
   function rig(){ R.newMatch(S, 0); S.dl.hp = S.dl.max = 3; S.deck = [false, true, false]; S.start = { gold: 2, joker: 1 }; S.chips = 0; }
-  function stick(dy, a){ $('joyS').setAttribute('cy', 16 + dy * 9); $('joyA').setAttribute('class', a ? 'on' : ''); }
-  const tag = (text, mine) => { $('tut').hidden = false; $('tut').classList.toggle('go', mine); $('tut').firstElementChild.textContent = text; };
-  async function ghost(target, text){
-    waiting = { mode: 'show', sel: null, no(){}, ok(){} }; V.focus = null; $('pickDl').hidden = $('pickMe').hidden = false; $('pickDl').classList.remove('on'); $('pickMe').classList.remove('on'); say(text); stick(0); await wait(1500);
-    V.focus = target; stick(target === 'me' ? 1 : -1); $(target === 'me' ? 'pickMe' : 'pickDl').classList.add('on'); Sound.move(); await wait(900);
-    stick(0, true); Sound.pick(); await wait(350); stick(0); waiting = null; $('pickDl').hidden = $('pickMe').hidden = true;
-  }
   async function tutorial(){
-    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; rig(); sync(); V.deckN = 0; V.used = []; $('count').hidden = true;
-    tag('시범 · 먼저 보세요', false); $('joy').removeAttribute('hidden'); say('딜러와 카드를 번갈아 뒤집어요.\n상대의 하트를 먼저 모두 없애면 이겨요.'); await wait(2300);
+    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; rig(); sync(); V.deckN = 0; V.used = []; $('count').hidden = true; $('tut').hidden = false;
     await shuffleIn();
-    await ghost('me', '금화가 더 많네요. ▼를 골라 내가 뒤집어 볼게요.'); await reveal('me', 'me'); say('금화를 받으면 불꽃이 켜져요. 이게 기세예요!'); await wait(1700);
-    await ghost('dl', '이제 조커가 나올 것 같아요. ▲로 딜러에게 넘겨요.'); await reveal('me', 'dl'); say('조커를 받은 쪽은 하트를 잃어요. 기세가 있으면 더 많이!'); await wait(1900);
-    rig(); sync(); tag('이제 따라 해보세요!', true); Sound.win(); stick(0);
-    for (const [must, text] of [['me', '스틱을 아래로 내려 "내가 뒤집기"를 고르고 A!'], ['dl', '잘했어요! 이번에는 스틱을 위로, "딜러에게 넘기기"와 A!']]){ const a = await ask('turn', 0, { must, tut: text }); await reveal('me', a.target); }
-    tag('연습 끝!', true); $('joy').setAttribute('hidden', ''); say('조커가 많이 남았으면 딜러에게, 금화가 많이 남았으면 내가!\n나온 카드는 오른쪽에 쌓여요.', false); Sound.win(); await wait(2900);
+    for (const [must, text, after] of [['me', '금화가 더 많아요. 내가 뒤집기', '금화! 불꽃이 켜지고 한 번 더 해요'], ['dl', '이제 조커가 나올 차례. 딜러에게 넘기기', '조커! 받은 쪽은 하트를 잃어요']]){
+      const a = await ask('turn', 0, { must, tut: text }); JoyGuide.hide(); await reveal('me', a.target); say(after); await wait(1700);
+    }
+    $('tut').hidden = true; say('상대의 하트를 먼저 없애면 이겨요!'); Sound.win(); await wait(1700);
     endTutorial();
   }
-  function endTutorial(){ tutoring = false; $('tut').hidden = true; $('joy').setAttribute('hidden', ''); }
+  function endTutorial(){ tutoring = false; $('tut').hidden = true; JoyGuide.hide(); }
   function clean(){ V.hero = null; V.fan = []; V.burn = 0; V.mood = 0; V.dark = 0; V.face = 'idle'; V.focus = null; V.lean = 0; V.handL = { ...HOME.L }; V.handR = { ...HOME.R }; panel(''); say(''); }
   function skipTutorial(){ if (!tutoring) return; endTutorial(); cancel(); clean(); hud(false); play(); }
 
