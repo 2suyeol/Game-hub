@@ -5,7 +5,7 @@
  *
  *   Records.add('joker', { sid: '10203', score: 6300, info: '딜러 3명' })
  *       → { sid, score, rank, best, up }     // rank 순위, best 이 사람의 최고 점수, up 이번 판이 최고 기록인지
- *       info  순위표와 기록 관리 화면에 함께 나올 짧은 설명 (선택)
+ *       info  순위표와 관리자 화면에 함께 나올 짧은 설명 (선택)
  *       tie   점수가 같을 때 작은 쪽이 위 (선택). 이것도 같으면 먼저 한 사람이 위
  *   Records.ranks('joker')        // 순위표. 한 사람은 가장 잘한 판 하나만. [{ sid, score, info, tie, at, plays }]
  *   Records.place('joker', 5000)  // 이 점수면 몇 위인지
@@ -36,7 +36,8 @@
     catch(e){ raw = get(KEY); return false; }                  // 저장이 막혀도 이 화면에서는 순위가 보임
   }
 
-  const order = (a, b) => b.score - a.score || (a.tie || 0) - (b.tie || 0) || a.at - b.at;
+  const late = r => r.tie == null ? 1e9 : r.tie;             // 직접 추가한 기록처럼 tie가 없으면 동점에서 뒤로
+  const order = (a, b) => b.score - a.score || late(a) - late(b) || a.at - b.at;
   const all = game => load().filter(r => r.game === game);
   function ranks(game){
     load();
@@ -62,6 +63,7 @@
 
   const same = (a, b) => a.game === b.game && a.at === b.at && a.sid === b.sid;
   function remove(row){ return store(load().filter(r => !same(r, row))); }
+  function replace(row, next){ return store(load().map(r => same(r, row) ? next : r)); }
   function clear(game){                                         // game이 없으면 모든 게임
     const ok = store(game ? load().filter(r => r.game !== game) : []);
     for (const g in OLD) if (!game || g === game) try{ localStorage.removeItem(OLD[g]); }catch(e){}
@@ -82,6 +84,6 @@
   }
 
   window.Records = {
-    add, ranks, place, check, pick, slots: SID, remove, clear, all, restore: store, snapshot: () => load().slice()
+    add, ranks, place, check, pick, slots: SID, remove, replace, clear, all, restore: store, snapshot: () => load().slice()
   };
 })();
