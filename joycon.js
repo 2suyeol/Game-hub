@@ -17,6 +17,8 @@
  *   side: 오른쪽 조이콘을 가로로 눕혀 쥐는 게임용 { buttons, axes }. 번호는 크롬이 한 쪽 조이콘에 매기는 것과 같음 (모션 연결일 때만)
  *
  *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
+ *     age는 마지막 움직임 값이 온 지 지난 시간 (ms)
+ *   links: { L, R }  '' 연결 안 됨, 'wait' 연결했지만 신호를 기다리는 중, 'on' 움직임까지 들어옴
  *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
  */
 (function(){
@@ -43,16 +45,27 @@
       await command(dev, sub, arg); await wait(60);
     }
   }
+  const heard = new WeakSet();
   async function open(dev){
-    if (pads.has(dev) || dev.vendorId !== NINTENDO || (dev.productId !== LEFT && dev.productId !== RIGHT)) return;
-    const st = { left: dev.productId === LEFT, at: 0, setupAt: performance.now(), keys: new Set(), sx: 0, sy: 0,
-                 up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null };
-    pads.set(dev, st);
-    try{
-      if (!dev.opened) await dev.open();
-      dev.addEventListener('inputreport', e => { if (e.reportId === 0x30) onReport(st, e.data); });
-      await setup(dev);
-    }catch(e){ console.warn('[JoyCon]', e); pads.delete(dev); throw e; }
+    if (dev.vendorId !== NINTENDO || (dev.productId !== LEFT && dev.productId !== RIGHT)) return;
+    if (!dev.opened) await dev.open();
+    if (pads.has(dev)) return;
+    pads.set(dev, { left: dev.productId === LEFT, at: -1e9, imuAt: -1e9, setupAt: 0, keys: new Set(), sx: 0, sy: 0,
+                    up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null });
+    if (!heard.has(dev)){
+      heard.add(dev);
+      dev.addEventListener('inputreport', e => { const st = pads.get(dev); if (st && e.reportId === 0x30) onReport(st, e.data); });
+    }
+    wake(dev, pads.get(dev));
+  }
+  // 켜는 명령은 블루투스에서 사라지기도 하고, 브라우저가 자이로를 도로 끄기도 하므로 값이 들어올 때까지 poll에서 다시 부름
+  function wake(dev, st){ st.setupAt = performance.now(); setup(dev).catch(() => {}); }
+  // 허용해 둔 조이콘은 저절로 엶. 막 연결된 직후에는 열기에 실패하기도 해서 몇 번 더 해봄
+  async function autoOpen(dev){
+    for (let i = 0; i < 6; i++){
+      try{ await open(dev); return; }catch(e){ console.warn('[JoyCon]', e); }
+      await wait(500 * (i + 1));
+    }
   }
 
   function readButtons(st, d){
@@ -137,6 +150,8 @@
       const acc = [v(0), s * v(1), s * v(2)].map(n => n / 4096);
       const w = removeBias(st, [v(3), s * v(4), s * v(5)].map(n => n * .06103 * opt.gyroScale));
       const len = Math.hypot(...acc);
+      if (len < .1) continue;                                      // 자이로가 꺼져 있으면 0만 옴
+      st.imuAt = st.at;
       trackHand(st, w, acc, len, dt);
       if (!st.up){ if (len < .5) continue; st.up = acc.map(n => n / len); }
       // 위쪽 방향을 자이로로 돌리고, 가만히 있을 때만 중력으로 조금씩 바로잡음
@@ -160,8 +175,8 @@
 
   const hid = navigator.hid;
   if (hid){
-    hid.getDevices().then(l => l.forEach(d => open(d).catch(() => {}))).catch(() => {});
-    hid.addEventListener('connect', e => open(e.device).catch(() => {}));
+    hid.getDevices().then(l => l.forEach(autoOpen)).catch(() => {});
+    hid.addEventListener('connect', e => autoOpen(e.device));
     hid.addEventListener('disconnect', e => pads.delete(e.device));
   }
 
@@ -190,17 +205,19 @@
 
   /* ---------- 매 프레임 ---------- */
   function poll(dt){
-    const now = performance.now(), keys = new Set(), hands = { L: null, R: null };
-    let sx = 0, sy = 0, motion = false, connected = false, ready = false, side = null, leftHome = false;
+    const now = performance.now(), keys = new Set(), hands = { L: null, R: null }, links = { L: '', R: '' };
+    let sx = 0, sy = 0, motion = false, connected = false, ready = false, lying = null, leftHome = false;
     const stick = (x, y) => { if (Math.hypot(x, y) > Math.hypot(sx, sy)){ sx = x; sy = y; } };
     for (const [dev, st] of pads){
+      const side = st.left ? 'L' : 'R', moving = now - st.imuAt < STALE_MS;
+      if (!moving && now - Math.max(st.imuAt, st.setupAt) > STALE_MS) wake(dev, st);       // 움직임 값이 안 오면 다시 켬
+      if (moving && (hands[side] = readHand(st))) hands[side].age = now - st.imuAt;
+      if (links[side] !== 'on') links[side] = hands[side] ? 'on' : 'wait';
       if (now - st.at < STALE_MS){
-        motion = connected = true; hands[st.left ? 'L' : 'R'] = readHand(st);
+        motion = connected = true;
         if (solo && st.left){ leftHome = st.keys.has('HOME'); continue; }
-        ready = true; if (!st.left) side = { buttons: st.side, axes: [st.sy, st.sx] };
+        ready = true; if (!st.left) lying = { buttons: st.side, axes: [st.sy, st.sx] };
         st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
-      } else if (dev.opened && now - st.setupAt > 3000){             // 보고가 멈추면 다시 켜봄
-        st.setupAt = now; setup(dev).catch(() => {});
       }
     }
     let list = [];
@@ -222,7 +239,7 @@
       if (sx > .5) keys.add('RIGHT'); if (sx < -.5) keys.add('LEFT');
       if (sy > .5) keys.add('UP');    if (sy < -.5) keys.add('DOWN');
     }
-    return { connected, ready, motion, left, side, keys, a: ((yaw % 360) + 360) % 360, b: pitch, hands };
+    return { connected, ready, motion, left, side: lying, links, keys, a: ((yaw % 360) + 360) % 360, b: pitch, hands };
   }
 
   window.JoyCon = {
@@ -235,10 +252,12 @@
     },
     recenter(){ yaw = 0; pitch = 0; },
     centerHands(){ for (const st of pads.values()) if (st.q) st.q = spin(st.q, -heading(st.q)); },
-    // 사용자가 클릭했을 때만 부를 수 있음 (브라우저 규칙)
-    async request(){
-      const got = await hid.requestDevice({ filters: [LEFT, RIGHT].map(productId => ({ vendorId: NINTENDO, productId })) });
-      for (const d of got) await open(d);
+    has: side => [...pads.values()].some(s => s.left === (side === 'L')),
+    // 사용자가 클릭했을 때만 부를 수 있음 (브라우저 규칙). side를 'L'이나 'R'로 주면 그쪽만 목록에 나옴
+    async request(side){
+      const ids = side ? [side === 'L' ? LEFT : RIGHT] : [LEFT, RIGHT];
+      const got = await hid.requestDevice({ filters: ids.map(productId => ({ vendorId: NINTENDO, productId })) });
+      for (const d of got) await open(d).catch(() => wait(600).then(() => open(d)));
       return got.length ? (got[0].productId === LEFT ? 'L' : 'R') : '';      // 고른 조이콘이 어느 쪽인지
     }
   };

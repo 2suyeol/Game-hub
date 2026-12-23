@@ -90,13 +90,13 @@
 
   /* 두 조이콘의 연결 상태. 막대는 조이콘을 돌리면 따라 움직임 */
   .cons{ display:flex; gap:10px; }
-  .con{ flex:1; display:flex; align-items:center; gap:14px; border:1px solid var(--line); padding:12px 15px; font-size:14px; color:var(--dim); }
+  .con{ flex:1; display:flex; align-items:center; gap:14px; border:1px solid var(--line); padding:12px 15px; font:inherit; font-size:14px; text-align:left; color:var(--dim); background:none; }
+  .con.ask{ border:1px dashed var(--c); color:var(--text); cursor:pointer; } .con.ask small{ color:var(--c); font-size:13px; } .con.ask:hover{ background:rgba(255,255,255,.05); }
   .con.on{ border-color:var(--c); color:var(--text); }
   .con.hit{ background:var(--c); color:var(--ink); } .con.hit small{ color:var(--ink); } .con.hit .st{ background:var(--ink); box-shadow:none; }
   .con .st{ width:10px; height:38px; border-radius:5px; background:var(--line); flex:none; transform-origin:50% 100%; }
   .con.on .st{ background:var(--c); box-shadow:0 0 14px var(--c); }
   .con small{ display:block; color:var(--dim); font-size:12px; margin-top:2px; }
-  #conBtn{ margin:0; width:auto; flex:none; padding:0 18px; letter-spacing:.06em; border-color:var(--gold); color:var(--gold); }
 
   .rank-head{ display:flex; align-items:baseline; justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .rank-head h2{ font-family:var(--display); font-size:13px; letter-spacing:.24em; text-transform:uppercase; font-weight:600; }
@@ -166,9 +166,8 @@
 
       <div class="field">
         <div class="cons">
-          <div class="con" id="conL" style="--c:var(--left)"><span class="st"></span><span>왼손<small></small></span></div>
-          <div class="con" id="conR" style="--c:var(--right)"><span class="st"></span><span>오른손<small></small></span></div>
-          <button class="start ghost" id="conBtn" hidden>조이콘 연결</button>
+          <button class="con" id="conL" tabindex="-1" style="--c:var(--left)"><span class="st"></span><span>왼손<small></small></span></button>
+          <button class="con" id="conR" tabindex="-1" style="--c:var(--right)"><span class="st"></span><span>오른손<small></small></span></button>
         </div>
       </div>
 
@@ -241,6 +240,7 @@ const S = {
   songId:'demo', songs:[], bufCache:new Map(),
   notes:[], score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0,
   audio:null, actx:null, source:null, startedAt:0,
+  paused:null,                                              // 조이콘이 끊겨 멈춘 동안 { t0: 다시 잡힌 때 }
   locked:true,                                              // 손님이 설정을 못 바꾸게. 키보드 L로 열고, 게임을 시작하면 다시 잠김
   segStart:0, segDur:45, demoSeg:{ segStart:0, segDur:45 }, offset:0, sens:220, rad:0.09,      // sens: 이보다 빠르면(도/초) 휘두른 것으로 봄
   diff:null,
@@ -366,6 +366,7 @@ function stickHold(d){
 /* =========================================================
    두 조이콘 — 연결 상태와 휘두르기
    ========================================================= */
+const links={ L:'', R:'' };                           // '' 연결 안 됨, 'wait' 연결했지만 신호가 없음, 'on'
 const hands={ L:null, R:null };                        // 게임 센터가 매 프레임 보내는 { a, b, va, vb } (도, 도/초)
 const newSwing=()=>({ on:false, fired:false, t0:0, at:0, last:0, peak:0, x:0, y:0, dx:0, dy:0 });
 const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
@@ -373,17 +374,20 @@ const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
 // 조이콘이 연결돼 있는데 양손이 다 갖춰지지 않았으면 할 말, 아니면 ''
 function missing(){
   if(!S.connected || (hands.L && hands.R)) return '';
-  if(!hands.L && !hands.R) return "'조이콘 연결'을 눌러 두 개를 모두 골라 주세요.";
-  return `${hands.L?'오른손':'왼손'} 조이콘이 없어요. '조이콘 연결'을 눌러 골라 주세요.`;
+  const no=['L','R'].filter(h=>!hands[h]), name=no.map(h=>h==='L'?'왼손':'오른손').join('과 ');
+  return no.every(h=>links[h]==='wait') ? `${name} 조이콘의 버튼을 눌러 깨워 주세요.` : `${name} 칸을 마우스로 눌러 조이콘을 연결해 주세요.`;
 }
 let consKey='';
 function showCons(force){
   for(const h of ['L','R']) $('con'+h).querySelector('.st').style.transform = hands[h] ? `rotate(${(-hands[h].a).toFixed(1)}deg)` : '';
-  const key=!!hands.L+'|'+!!hands.R+'|'+S.connected;
+  const key=!!hands.L+'|'+!!hands.R+'|'+S.connected+links.L+links.R;
   if(key===consKey && !force) return;
   consKey=key;
-  for(const h of ['L','R']){ $('con'+h).classList.toggle('on',!!hands[h]); $('con'+h).querySelector('small').textContent = hands[h]?'연결됨':'연결 안 됨'; }
-  $('conBtn').hidden = !!(hands.L && hands.R) || !Hub.inHub;
+  for(const h of ['L','R']){
+    const el=$('con'+h), on=!!hands[h], ask=!on && Hub.inHub;
+    el.classList.toggle('on',on); el.classList.toggle('ask',ask); el.disabled=!ask;
+    el.querySelector('small').textContent = on ? '연결됨' : links[h] ? '버튼을 눌러 깨워 주세요' : ask ? '눌러서 연결하기' : '연결 안 됨';
+  }
   const st=$('status'), miss=missing(); st.className = miss?'status warn':'status';
   st.textContent = miss || (S.connected ? '' : '조이콘 없이 해보기: 시작은 스페이스, 게임은 왼손 W A S D, 오른손 방향키');
 }
@@ -407,7 +411,7 @@ function keySwing(h,name){
   keyAnim[h]={ d, t0:now }; onSwing(h,d,now,now);
 }
 function onSwing(h,dir,at,now){
-  if(S.screen==='play') judge(h,dir,songTime()-(now-at)/1000);
+  if(S.screen==='play'){ if(!S.paused) judge(h,dir,songTime()-(now-at)/1000); }
   else if(S.screen==='tut') S.tut.hits.push({ h, dir });
   else if(S.screen==='menu'){ const el=$('con'+h); el.classList.add('hit'); setTimeout(()=>el.classList.remove('hit'),220); }     // 세기를 맞출 때 보는 표시
 }
@@ -607,7 +611,7 @@ function beginAudio(){
 const songTime = () => (S.actx.currentTime - S.startedAt) + S.segStart + S.offset;
 
 function endGame(){
-  S.screen='result';
+  S.screen='result'; if(S.paused){ S.paused=null; S.actx.resume(); }
   try{ S.source.stop(); }catch(e){}
   $('hudScore').style.display='none'; $('hudAcc').style.display='none';
   $('progress').style.width='0%'; $('warn').classList.remove('on');
@@ -652,22 +656,36 @@ function loop(now){
   else if(S.screen==='tut') stepTut(now,W,H);
   else if(S.screen==='play') updatePlay(W,H);
 
-  const lost = S.kbd ? '' : !hands.L && hands.R ? '왼손' : !hands.R && hands.L ? '오른손' : '';
-  $('warn').textContent = lost && `${lost} 조이콘이 끊겼어요. 아무 버튼이나 눌러 깨워 주세요`;
-  $('warn').classList.toggle('on', !!lost);
+  const lost = lostHands();
+  $('warn').textContent = lost.length===1 ? `${lost[0]==='L'?'왼손':'오른손'} 조이콘이 끊겼어요. 아무 버튼이나 눌러 깨워 주세요` : '';      // 둘 다 끊기면 게임 센터가 알려줌
+  $('warn').classList.toggle('on', lost.length===1);
   drawShards(); drawBlades(); drawFx();
+  if(S.screen==='play') stepPause(now,W,H,lost.length>0);
 }
 
 /* ---------- 연습 → 3, 2, 1 ---------- */
+const lostHands=()=>S.kbd ? [] : ['L','R'].filter(h=>!hands[h] || hands[h].age>700);
+/* 게임 중에 조이콘이 끊기면 음악과 큐브를 멈추고, 둘 다 돌아오면 셋을 센 뒤 이어서 함 */
+function stepPause(now,W,H,lost){
+  if(lost){ if(!S.paused) S.actx.suspend(); S.paused={ t0:0 }; return; }
+  if(!S.paused) return;
+  if(!S.paused.t0) S.paused.t0=now;
+  const t=(now-S.paused.t0)/1000;
+  if(t>=3){ S.paused=null; Hub.centerHands(); S.actx.resume(); return; }
+  drawCount(W,H,3-Math.floor(t),t%1);
+}
 function stepReady(now,W,H){
   const r=S.ready;
   if(needTut){ startTut(now); return; }
+  if(lostHands().length){ r.countStart=0; return; }
   if(!r.countStart){ r.countStart=now; r.lastBeep=3; sfx('tick'); }
   const left = 3 - Math.floor((now - r.countStart)/1000);
   if(left <= 0){ sfx('go'); Hub.centerHands(); beginAudio(); return; }
   if(left !== r.lastBeep){ sfx('tick'); r.lastBeep = left; }
 
-  const frac = ((now - r.countStart)/1000) % 1;
+  drawCount(W,H,left,((now - r.countStart)/1000) % 1);
+}
+function drawCount(W,H,left,frac){
   ctx.save();
   ctx.globalAlpha = 1 - frac*0.55;
   ctx.font = `700 ${Math.round(H*0.30)}px 'Chakra Petch', sans-serif`;
@@ -956,7 +974,7 @@ function renderRank(){
 /* =========================================================
    UI
    ========================================================= */
-$('conBtn').addEventListener('click', () => Hub.connect());
+for(const h of ['L','R']) $('con'+h).addEventListener('click', () => { $('con'+h).blur(); Hub.connect(h); });
 
 $('rows').addEventListener('click', e => {
   const row=e.target.closest('.opt'); if(!row || S.locked) return;
@@ -1054,7 +1072,7 @@ Hub.on('button', b => {
     else if(S.screen==='result') backToMenu();
   }
 });
-Hub.on('hands', d => { const now=performance.now(); S.connected=S.connected||!!(d.L||d.R); for(const h of ['L','R']){ hands[h]=d[h]; if(d[h]) feedSwing(h,d[h],now); } });
+Hub.on('hands', d => { const now=performance.now(); Object.assign(links,d.links); S.connected=S.connected||!!(d.L||d.R); for(const h of ['L','R']){ hands[h]=d[h]; if(d[h]) feedSwing(h,d[h],now); } });
 for(const type of ['hello','controller']) Hub.on(type, d => { S.connected=!!d.connected; });
 Hub.on('form', d => { if(S.screen==='result') saveResult(d.values.sid); });
 Hub.on('formSkip', () => { if(S.screen==='result') backToMenu(); });
