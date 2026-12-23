@@ -383,6 +383,16 @@ function lostBanner(show){
   el.hidden = !show || !current;
 }
 const SIDE = { L: '왼쪽', R: '오른쪽' };
+/* 방금 고른 조이콘. 고른 것만으로는 아직 쓸 수 없으므로, 움직임 신호가 들어온 뒤에 연결됐다고 알림 */
+const picked = new Set();
+function tellPicked(){
+  for (const h of picked){
+    if (joy.links[h] === 'on') toast(`${SIDE[h]} 조이콘이 연결됐습니다`);
+    else if (joy.links[h] === 'stuck') toast(`${SIDE[h]} 조이콘의 움직임 신호가 안 옵니다. 옆면의 동기화 버튼을 눌러 껐다가 다시 켜주세요`, 6000);
+    else continue;
+    picked.delete(h);
+  }
+}
 /* side: 고를 쪽. 안 적으면 아직 연결하지 않은 쪽 */
 async function connectMotion(side){
   if (!JoyCon.canMotion){ toast('모션 조준은 크롬이나 엣지에서만 됩니다'); return; }
@@ -390,11 +400,11 @@ async function connectMotion(side){
   try{
     const got = await JoyCon.request(side || rest);
     if (!got){ toast(`목록에 ${side || rest ? SIDE[side || rest] + ' ' : ''}조이콘이 없으면 노트북 블루투스부터 연결하세요`, 5000); return; }
-    toast(`${SIDE[got]} 조이콘을 연결했습니다`);
+    picked.add(got);
     const other = got === 'L' ? 'R' : 'L';
     if (!current || current.input !== 'pair' || JoyCon.has(other)) return;
     // 두 개를 쓰는 게임이면 나머지도 이어서 고르게 함. 누른 지 오래되면 브라우저가 막으므로 그때는 직접 누르게 둠
-    try{ if (await JoyCon.request(other)) toast('두 조이콘을 모두 연결했습니다'); }
+    try{ if (await JoyCon.request(other)) picked.add(other); }
     catch(e){ if (e.name !== 'SecurityError') throw e; }
   }catch(e){ toast('조이콘을 열지 못했습니다. 블루투스 연결을 확인하고 다시 눌러주세요', 4000); }
   finally{ if (current) frame.focus(); }
@@ -416,6 +426,7 @@ function readJoy(now){
     toGame({ type: 'controller', connected: joy.ready });
     toast(joy.ready ? '조이콘이 연결됐습니다' : '조이콘 연결이 끊겼습니다');
   }
+  if (picked.size) tellPicked();
   for (const k of held) if (!joy.keys.has(k)) onButton(k, false);
   for (const k of joy.keys){
     lastActivity = now;

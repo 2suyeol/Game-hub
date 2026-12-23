@@ -18,7 +18,8 @@
  *
  *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
  *     age는 마지막 움직임 값이 온 지 지난 시간 (ms)
- *   links: { L, R }  '' 연결 안 됨, 'wait' 연결했지만 신호를 기다리는 중, 'on' 움직임까지 들어옴
+ *   links: { L, R }  '' 연결 안 됨, 'wait' 움직임 신호를 켜는 중, 'sleep' 아무 신호가 없음(잠듦),
+ *                    'stuck' 버튼은 되는데 움직임 신호가 끝내 안 켜짐, 'on' 움직임까지 들어옴
  *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
  */
 (function(){
@@ -49,8 +50,8 @@
   async function open(dev){
     if (dev.vendorId !== NINTENDO || (dev.productId !== LEFT && dev.productId !== RIGHT)) return;
     if (!dev.opened) await dev.open();
-    if (pads.has(dev)) return;
-    pads.set(dev, { left: dev.productId === LEFT, at: -1e9, imuAt: -1e9, setupAt: 0, keys: new Set(), sx: 0, sy: 0,
+    if (pads.has(dev)) return;                                       // 신호가 없으면 poll이 이미 다시 켜고 있음
+    pads.set(dev, { left: dev.productId === LEFT, at: -1e9, imuAt: -1e9, setupAt: 0, since: performance.now(), tries: 0, keys: new Set(), sx: 0, sy: 0,
                     up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null });
     if (!heard.has(dev)){
       heard.add(dev);
@@ -59,7 +60,14 @@
     wake(dev, pads.get(dev));
   }
   // 켜는 명령은 블루투스에서 사라지기도 하고, 브라우저가 자이로를 도로 끄기도 하므로 값이 들어올 때까지 poll에서 다시 부름
-  function wake(dev, st){ st.setupAt = performance.now(); setup(dev).catch(() => {}); }
+  async function wake(dev, st){
+    st.setupAt = performance.now(); st.tries++;
+    try{
+      if (st.tries % 4 === 0 && dev.opened) await dev.close();       // 여러 번 켜도 안 되면 닫았다가 다시 엶
+      if (!dev.opened) await dev.open();
+      await setup(dev);
+    }catch(e){}
+  }
   // 허용해 둔 조이콘은 저절로 엶. 막 연결된 직후에는 열기에 실패하기도 해서 몇 번 더 해봄
   async function autoOpen(dev){
     for (let i = 0; i < 6; i++){
@@ -151,7 +159,7 @@
       const w = removeBias(st, [v(3), s * v(4), s * v(5)].map(n => n * .06103 * opt.gyroScale));
       const len = Math.hypot(...acc);
       if (len < .1) continue;                                      // 자이로가 꺼져 있으면 0만 옴
-      st.imuAt = st.at;
+      st.imuAt = st.at; st.tries = 0;
       trackHand(st, w, acc, len, dt);
       if (!st.up){ if (len < .5) continue; st.up = acc.map(n => n / len); }
       // 위쪽 방향을 자이로로 돌리고, 가만히 있을 때만 중력으로 조금씩 바로잡음
@@ -210,9 +218,11 @@
     const stick = (x, y) => { if (Math.hypot(x, y) > Math.hypot(sx, sy)){ sx = x; sy = y; } };
     for (const [dev, st] of pads){
       const side = st.left ? 'L' : 'R', moving = now - st.imuAt < STALE_MS;
-      if (!moving && now - Math.max(st.imuAt, st.setupAt) > STALE_MS) wake(dev, st);       // 움직임 값이 안 오면 다시 켬
-      if (moving && (hands[side] = readHand(st))) hands[side].age = now - st.imuAt;
-      if (links[side] !== 'on') links[side] = hands[side] ? 'on' : 'wait';
+      if (moving) st.since = now;
+      else if (now - st.setupAt > (st.tries < 4 ? 700 : STALE_MS)) wake(dev, st);           // 움직임 값이 안 오면 다시 켬
+      const h = moving && readHand(st), lost = now - st.since;                             // lost: 움직임 값 없이 지난 시간
+      if (h){ h.age = now - st.imuAt; hands[side] = h; links[side] = 'on'; }
+      else if (links[side] !== 'on') links[side] = now - st.at > STALE_MS && lost > 2500 ? 'sleep' : lost > 7000 ? 'stuck' : 'wait';
       if (now - st.at < STALE_MS){
         motion = connected = true;
         if (solo && st.left){ leftHome = st.keys.has('HOME'); continue; }

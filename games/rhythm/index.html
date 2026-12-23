@@ -69,8 +69,8 @@
   .keys .add, .keys button{ background:none; border:0; color:var(--dim); font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .keys .add{ margin-left:auto; } .keys .add:hover, .keys button:hover{ color:var(--text); }
   .keys .add input{ display:none; }
-  /* 잠겨 있을 때: 손님에게는 지금 설정만 보임 */
-  .locked .opt{ grid-template-columns:auto 1fr; cursor:default; } .locked .opt b{ text-align:right; padding:0 14px 0 24px; }
+  /* 잠겨 있을 때: 손님은 곡만 고르고 나머지는 지금 설정만 보임 */
+  .locked .opt:not(.now){ grid-template-columns:auto 1fr; cursor:default; } .locked .opt:not(.now) b{ text-align:right; padding:0 14px 0 24px; }
   .locked .open, .keys .lock{ display:none; } .locked .keys .lock{ display:block; margin-left:auto; }
   #pinBox{ display:flex; align-items:center; gap:12px; margin-top:14px; font-size:15px; } #pinBox[hidden]{ display:none; }
   #pin{ width:110px; padding:8px 12px; text-align:center; letter-spacing:.3em; -webkit-text-security:disc; } #pinBox span{ color:var(--gold); font-size:14px; }
@@ -101,11 +101,11 @@
   .rank-head{ display:flex; align-items:baseline; justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .rank-head h2{ font-family:var(--display); font-size:13px; letter-spacing:.24em; text-transform:uppercase; font-weight:600; }
   ol.rank{ list-style:none; margin-top:6px; }
-  ol.rank li{ display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid rgba(30,36,48,.55); }
+  ol.rank li{ display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid rgba(30,36,48,.55); }
   ol.rank .n{ font-family:var(--display); font-size:13px; color:var(--dim); }
   ol.rank li:nth-child(1) .n{ color:var(--gold); }
   ol.rank .who{ font-size:14px; }
-  ol.rank .who small{ display:block; color:var(--dim); font-size:11px; margin-top:2px; }
+  ol.rank .who small{ display:block; color:var(--dim); font-size:11px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   ol.rank .pts{ font-family:var(--display); font-size:16px; font-weight:600; }
   ol.rank li:nth-child(1) .pts{ color:var(--gold); }
   ol.rank li.me{ background:rgba(255,255,255,.1); box-shadow:0 0 0 8px rgba(255,255,255,.1); }
@@ -238,7 +238,7 @@ const S = {
   dirCheck:true,
 
   songId:'demo', songs:[], bufCache:new Map(),
-  notes:[], score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0,
+  notes:[], raw:0, unit:1, score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0,
   audio:null, actx:null, source:null, startedAt:0,
   paused:null,                                              // 조이콘이 끊겨 멈춘 동안 { t0: 다시 잡힌 때 }
   locked:true,                                              // 손님이 설정을 못 바꾸게. 키보드 L로 열고, 게임을 시작하면 다시 잠김
@@ -294,6 +294,7 @@ async function refreshSongs(){
 const fmt = d => `${Math.floor(d/60)}:${String(Math.floor(d%60)).padStart(2,'0')}`;
 
 function currentSong(){ return S.songs.find(s => s.id === S.songId) || null; }
+function songName(max=99){ const s=currentSong(), n=s ? s.name : '데모 비트'; return n.length>max ? n.slice(0,max-1).trim()+'…' : n; }
 /* =========================================================
    시작 화면 설정 — 조이콘 스틱이나 방향키로 위아래는 고르기, 좌우는 바꾸기
    ========================================================= */
@@ -310,7 +311,7 @@ const songLen=()=>{ const s=currentSong(); return s ? Math.floor(s.dur) : Infini
 // list 고를 수 있는 값,  get/set 지금 값,  text 보이는 말,  hint 고른 줄 아래의 짧은 설명
 const ROWS=[
   { name:'곡', wrap:true, list:()=>['demo',...S.songs.map(s=>s.id)], get:()=>S.songId, set:v=>{ S.songId=v; loadSeg(); },
-    text:()=>{ const s=currentSong(); return s ? s.name : '데모 비트'; }, hint:()=>S.songs.length ? `${S.songs.findIndex(s=>s.id===S.songId)+2} / ${S.songs.length+1}곡` : '' },
+    text:()=>songName(), hint:()=>S.songs.length ? `${S.songs.findIndex(s=>s.id===S.songId)+2} / ${S.songs.length+1}곡` : '' },
   { name:'난이도', list:()=>[0,1,2], get:diffIndex, set:v=>{ S.diff=DIFFS[v]; }, text:v=>DIFFS[v].name, hint:v=>DIFFS[v].hint },
   { name:'길이', list:()=>span(15,Math.min(180,Math.max(15,songLen()-S.segStart)),5), get:()=>S.segDur, set:v=>{ S.segDur=v; keepSeg(); }, text:v=>`${v}초` },
   { name:'시작 지점', list:()=>currentSong() ? span(0,Math.max(0,songLen()-15),5) : [0], get:()=>S.segStart,
@@ -327,9 +328,11 @@ function nextValue(r,d){                                // 옆 값. 더 없으�
 }
 function drawRows(){
   $('rows').parentElement.classList.toggle('locked',S.locked);
-  $('rows').innerHTML=S.locked ? ROWS.slice(0,3).map(r=>`<div class="opt"><span>${r.name}</span><b>${esc(r.text(r.get()))}</b></div>`).join('') : ROWS.map((r,i)=>{
+  const pick=!S.locked || S.songs.length>0;                // 잠겨 있으면 곡만 고를 수 있음. 넣어 둔 곡이 없으면 고를 것도 없음
+  $('rows').innerHTML=(S.locked ? ROWS.slice(0,3) : ROWS).map((r,i)=>{
     const v=r.get(), arrow=(d,c)=>`<button tabindex="-1" data-d="${d}" class="${nextValue(r,d)===undefined?'off':''}" aria-label="${r.name} ${d<0?'이전':'다음'}">${c}</button>`;
-    return `<div class="opt${i===rowAt?' now':''}" data-i="${i}"><span>${r.name}</span>${arrow(-1,'◀')}<b>${esc(r.text(v))}</b>${arrow(1,'▶')}</div>`;
+    if(S.locked && (i || !pick)) return `<div class="opt"><span>${r.name}</span><b>${esc(r.text(v))}</b></div>`;
+    return `<div class="opt${i===rowAt?' now':''}" data-i="${i}"><span>${S.locked?'곡 고르기':r.name}</span>${arrow(-1,'◀')}<b>${esc(r.text(v))}</b>${arrow(1,'▶')}</div>`;
   }).join('');
   const r=ROWS[rowAt]; $('rowHint').textContent=r.hint ? r.hint(r.get()) : '';
   $('delSong').hidden=!currentSong();
@@ -345,7 +348,7 @@ function toggleLock(){
 }
 function moveRow(d){ if(S.locked || $('startBtn').disabled) return; rowAt=(rowAt+d+ROWS.length)%ROWS.length; drawRows(); }
 function changeRow(d){
-  if(S.locked || $('startBtn').disabled) return;       // 시작을 누른 뒤에도 바꾸지 않음
+  if($('startBtn').disabled) return;                    // 시작을 누른 뒤에는 바꾸지 않음. 잠겨 있으면 rowAt이 늘 0(곡)
   const r=ROWS[rowAt], v=nextValue(r,d); if(v===undefined) return;
   r.set(v); saveSetup(); drawRows();
 }
@@ -366,7 +369,7 @@ function stickHold(d){
 /* =========================================================
    두 조이콘 — 연결 상태와 휘두르기
    ========================================================= */
-const links={ L:'', R:'' };                           // '' 연결 안 됨, 'wait' 연결했지만 신호가 없음, 'on'
+const links={ L:'', R:'' };                           // 연결 단계. 뜻은 joycon.js 참고
 const hands={ L:null, R:null };                        // 게임 센터가 매 프레임 보내는 { a, b, va, vb } (도, 도/초)
 const newSwing=()=>({ on:false, fired:false, t0:0, at:0, last:0, peak:0, x:0, y:0, dx:0, dy:0 });
 const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
@@ -374,8 +377,9 @@ const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
 // 조이콘이 연결돼 있는데 양손이 다 갖춰지지 않았으면 할 말, 아니면 ''
 function missing(){
   if(!S.connected || (hands.L && hands.R)) return '';
-  const no=['L','R'].filter(h=>!hands[h]), name=no.map(h=>h==='L'?'왼손':'오른손').join('과 ');
-  return no.every(h=>links[h]==='wait') ? `${name} 조이콘의 버튼을 눌러 깨워 주세요.` : `${name} 칸을 마우스로 눌러 조이콘을 연결해 주세요.`;
+  const h=hands.L?'R':'L', name=h==='L'?'왼손':'오른손';
+  return { wait:`${name} 조이콘을 연결하고 있어요. 잠시만 기다려 주세요.`, sleep:`${name} 조이콘의 버튼을 눌러 깨워 주세요.`,
+    stuck:`${name} 조이콘 옆면의 동기화 버튼을 눌러 껐다가, 아무 버튼이나 눌러 다시 켜 주세요.` }[links[h]] || `${name} 칸을 마우스로 눌러 조이콘을 연결해 주세요.`;
 }
 let consKey='';
 function showCons(force){
@@ -386,7 +390,7 @@ function showCons(force){
   for(const h of ['L','R']){
     const el=$('con'+h), on=!!hands[h], ask=!on && Hub.inHub;
     el.classList.toggle('on',on); el.classList.toggle('ask',ask); el.disabled=!ask;
-    el.querySelector('small').textContent = on ? '연결됨' : links[h] ? '버튼을 눌러 깨워 주세요' : ask ? '눌러서 연결하기' : '연결 안 됨';
+    el.querySelector('small').textContent = on ? '연결됨' : { wait:'연결하는 중…', sleep:'버튼을 눌러 깨워 주세요', stuck:'껐다가 다시 켜 주세요' }[links[h]] || (ask ? '눌러서 연결하기' : '연결 안 됨');
   }
   const st=$('status'), miss=missing(); st.className = miss?'status warn':'status';
   st.textContent = miss || (S.connected ? '' : '조이콘 없이 해보기: 시작은 스페이스, 게임은 왼손 W A S D, 오른손 방향키');
@@ -416,6 +420,9 @@ function onSwing(h,dir,at,now){
   else if(S.screen==='menu'){ const el=$('con'+h); el.classList.add('hit'); setTimeout(()=>el.classList.remove('hit'),220); }     // 세기를 맞출 때 보는 표시
 }
 // 그 손의 큐브 가운데 벤 순간과 가장 가까운 것 하나
+/* 곡마다 큐브 수가 달라서, 모두 정확히 베면 어떤 곡이든 FULL점이 되게 맞춤 */
+const FULL=100000, points=(perfect,combo)=>(perfect?300:120)*(1+Math.min(combo,50)/50);
+function addScore(p){ S.raw=Math.max(0,S.raw+p); S.score=Math.round(S.raw*S.unit); }
 function judge(h,dir,t){
   let best=null;
   for(const n of S.notes){
@@ -434,12 +441,12 @@ function hit(n,h,dt,dir){
   const W=canvas.width, H=canvas.height, R=W*S.rad, p=project(COLX[n.col],ROWY[n.row],n.t-songTime(),W,H);
   n.judged=n.dead=true;
   if(n.bomb){
-    S.combo=0; S.score=Math.max(0,S.score-150);
+    S.combo=0; addScore(-150);
     S.fx.push({ x:p.x, y:p.y, r:R*0.6, life:1, color:'#FF3B30', perfect:true }); sfx('bomb'); return;
   }
   const perfect=Math.abs(dt)<=W_PERFECT;
   S.combo++; S.maxCombo=Math.max(S.maxCombo,S.combo);
-  S.score+=Math.round((perfect?300:120)*(1+Math.min(S.combo,50)/50));
+  addScore(points(perfect,S.combo));
   perfect ? S.perfect++ : S.good++;
   cutFx(h,p,R,dir,perfect);
 }
@@ -587,7 +594,8 @@ async function prepareGame(){ mine=null;
     st.className='status err'; st.textContent='노트를 만들지 못했습니다. 다른 구간이나 난이도를 시도해 보세요.';
     btn.disabled=false; return;
   }
-  Object.assign(S,{ score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0, fx:[], shards:[], pulse:0 });
+  let best=0; S.notes.filter(n=>!n.bomb).forEach((n,i)=>{ best+=points(true,i+1); });
+  Object.assign(S,{ raw:0, unit:best ? FULL/best : 1, score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0, fx:[], shards:[], pulse:0 });
 
   $('menu').classList.add('hidden');
   S.ready = { countStart:0, lastBeep:-1 };
@@ -977,7 +985,7 @@ function renderRank(){
 for(const h of ['L','R']) $('con'+h).addEventListener('click', () => { $('con'+h).blur(); Hub.connect(h); });
 
 $('rows').addEventListener('click', e => {
-  const row=e.target.closest('.opt'); if(!row || S.locked) return;
+  const row=e.target.closest('.opt'); if(!row || !row.dataset.i) return;
   rowAt=+row.dataset.i; const b=e.target.closest('button');
   b ? changeRow(+b.dataset.d) : drawRows();
 });
@@ -1051,7 +1059,7 @@ document.addEventListener('keydown', e => {
 Hub.usesEscape = () => ['play','ready','tut'].includes(S.screen) || !$('pinBox').hidden;
 function saveResult(sid){
   if(Records.check(sid)){ $('playerName').focus(); return; }
-  mine=Records.add('rhythm',{ sid, score:S.score, info:`${S.diff.name}, 정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보` });
+  mine=Records.add('rhythm',{ sid, score:S.score, info:`${songName(12)}, ${S.diff.name}, 정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보` });
   backToMenu();
   $('status').textContent=`${sid} 님은 ${mine.rank}위예요.${mine.up?'':` 내 최고 기록 ${mine.best.toLocaleString()}점.`} 다음 사람 들어오세요.`;
 }
