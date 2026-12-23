@@ -43,6 +43,11 @@
     boom(){ noise(.9, { f: 260, v: 1, q: .3, type: 'lowpass' }); noise(.25, { f: 1600, v: .5 }); tone(95, .8, { v: .7, to: 24, type: 'sine' }); },
     flurry(){ for (let i = 0; i < 16; i++) noise(.05, { f: 1900 + (i % 5) * 320, v: .2, at: i * .05 }); },
     slap(){ for (let i = 0; i < 4; i++) noise(.06, { f: 3200 - i * 300, v: .5, at: i * .05 }); tone(140, .2, { v: .4, to: 60, type: 'sine' }); },
+    // 딜러의 몸짓 소리 (idle.js)
+    flip(){ tone(2300, .25, { type: 'sine', v: .07, to: 2700 }); },
+    gasp(){ noise(.16, { f: 1500, v: .22, q: 1.4 }); tone(620, .14, { v: .14, to: 980, type: 'sine' }); },
+    whistle(){ [1175, 1319, 1047].forEach((f, i) => tone(f, .2, { at: i * .22, v: .09, type: 'sine', to: f * 1.06 })); },
+    ratchet(){ for (let i = 0; i < 13; i++) noise(.025, { f: 2600, v: .22, q: 3, at: i * .066 }); },
     // 아이템을 쓰는 소리 (items.js)
     glass(){ for (let i = 0; i < 4; i++) tone(1400 + i * 260, .3, { at: i * .07, type: 'sine', v: .09 }); },
     click(){ noise(.04, { f: 4200, v: .5, q: 2 }); tone(1900, .05, { type: 'square', v: .08, to: 900 }); },

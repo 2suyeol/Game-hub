@@ -17,7 +17,7 @@ game-hub/
     ├── fruit/        과일 자르기 자리 (지금은 연결 테스트 화면)
     ├── rhythm/       리듬 게임 자리 (지금은 카메라 테스트 화면)
     ├── voidlane/     공허항로 (횡스크롤 슈팅)
-    ├── joker/        조커 룰렛 (딜러와 겨루는 카드 심리전). 규칙과 난이도는 rules.js, 조커가 때리는 장면은 attacks.js, 아이템을 쓰는 장면은 items.js
+    ├── joker/        조커 룰렛 (딜러와 겨루는 카드 심리전). 규칙과 난이도는 rules.js, 조커가 때리는 장면은 attacks.js, 아이템을 쓰는 장면은 items.js, 딜러의 몸짓은 idle.js
     ├── timer/        딱 맞춰 초 (시간 맞추기). 라운드 설정은 파일 위쪽 ROUNDS
     └── _template/    새 게임 만들 때 복사해서 쓰는 틀
 ```

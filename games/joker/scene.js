@@ -98,27 +98,44 @@
     // 맞는 장면 (attacks.js): act 지금 움직이는 것, kick 딜러가 밀려나는 정도, mess 가면의 자국, screen 내 화면의 자국, ghost 아직 안 맞아서 남아 보이는 하트
     act: null, kick: null, mess: null, screen: null, ghost: { me: 0, dl: 0 }, head: { x: 240, y: 74 },
     // 아이템 (items.js): cuff 딜러가 수갑을 찬 상태, tug 수갑을 풀려고 버둥거림, hold 빨간 칩이 아직 날아가는 쪽, pop 방금 되찾은 하트
-    cuff: false, tug: false, hold: null, pop: null
+    cuff: false, tug: false, hold: null, pop: null,
+    // 딜러의 몸짓 (idle.js): turn 내가 고르는 중, turnEnd 제한 시간, think 딜러가 고민을 시작한 때, pose 지금 자세
+    turn: false, turnEnd: 0, think: 0, pose: { x: 0, y: 0, s: 1, r: 0, lx: 0, ly: 0, Lx: 0, Ly: 0, Rx: 0, Ry: 0, hat: 0, corner: 0, wide: 0, spin: 0, b: .45 }
   };
 
-  function bust(t){
-    const s = V.stage, bob = Math.sin(t * 1.3) * 1.4, cx = 240 + V.lean, cy = 74 + bob + (1 - V.rise) * 90, hurt = V.face === 'hurt', laugh = V.face === 'laugh';
-    const nod = laugh ? Math.sin(t * 22) * 2 : hurt ? Math.sin(t * 60) * 1.5 : 0;
-    // 팔: 어깨에서 장갑까지
-    for (const [h, sx] of [[V.handL, -36], [V.handR, 36]]){
+  const seat = t => [240 + V.lean, 74 + Math.sin(t * 1.3) * 1.4 + (1 - V.rise) * 90];
+  // 몸통은 머리를 절반쯤만 따라감
+  function body(t, hL, hR){
+    const s = V.stage, P = V.pose, [x0, y0] = seat(t), cx = x0 + P.x * P.b, cy = y0 + Math.max(0, P.y) * .25;
+    // 팔: 어깨에서 장갑까지. 손을 들면 몸 앞으로 옴
+    const arm = (h, sx) => {
       c.strokeStyle = '#0d0a12'; c.lineWidth = 19; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + sx, cy + 46); c.quadraticCurveTo(cx + sx * 2.1, cy + 62, h.x, h.y - 9); c.stroke();
       c.strokeStyle = '#2a2233'; c.lineWidth = 2; c.stroke();
-    }
+    };
+    if (hL.y >= 126) arm(hL, -36); if (hR.y >= 126) arm(hR, 36);
     c.fillStyle = '#100c16'; c.beginPath(); c.moveTo(cx - 62, 140); c.quadraticCurveTo(cx - 56, cy + 34, cx - 20, cy + 28); c.lineTo(cx + 20, cy + 28); c.quadraticCurveTo(cx + 56, cy + 34, cx + 62, 140); c.fill();
     c.strokeStyle = '#4a3a4e'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx - 60, 128); c.quadraticCurveTo(cx - 54, cy + 35, cx - 20, cy + 28.5); c.moveTo(cx + 60, 128); c.quadraticCurveTo(cx + 54, cy + 35, cx + 20, cy + 28.5); c.stroke();
     c.fillStyle = '#d9cfba'; c.beginPath(); c.moveTo(cx - 13, cy + 26); c.lineTo(cx + 13, cy + 26); c.lineTo(cx, 140); c.fill();
     c.fillStyle = ['#1f6b4f', '#2a2430', '#6b1743'][s]; c.beginPath(); c.moveTo(cx - 15, cy + 27); c.lineTo(cx - 4, 140); c.lineTo(cx - 34, 140); c.lineTo(cx - 30, cy + 33); c.moveTo(cx + 15, cy + 27); c.lineTo(cx + 4, 140); c.lineTo(cx + 34, 140); c.lineTo(cx + 30, cy + 33); c.fill();
     c.fillStyle = '#c12447'; c.beginPath(); c.moveTo(cx, cy + 31); c.lineTo(cx - 12, cy + 25); c.lineTo(cx - 12, cy + 38); c.moveTo(cx, cy + 31); c.lineTo(cx + 12, cy + 25); c.lineTo(cx + 12, cy + 38); c.fill();
+    if (hL.y < 126) arm(hL, -36); if (hR.y < 126) arm(hR, 36);
+  }
+  function head(t, over){
+    const s = V.stage, P = V.pose, F = V.face === 'idle' || V.face === 'smile' ? P.face || V.face : V.face, hurt = F === 'hurt', laugh = F === 'laugh', gasp = F === 'gasp', [x0, y0] = seat(t), cx = x0 + P.x, cy = y0 + P.y;
+    const nod = laugh ? Math.sin(t * 22) * 2 : hurt ? Math.sin(t * 60) * 1.5 : 0;
+    // 목: 머리를 빼면 드러남. 하우스 주인은 줄무늬 용수철 목
+    const nx = x0 + P.x * P.b, ny = y0 + Math.max(0, P.y) * .25 + 31, ex = cx - Math.sin(P.r) * 14 * P.s, ey = cy + 16 * P.s, far = Math.hypot(ex - nx, ey - ny);
+    if (over){ c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(cx, Math.max(142, cy + 44 * P.s), 26 * P.s, 7 * P.s, 0, 0, TAU); c.fill(); }
+    if (far > 6){
+      const mx = (nx + ex) / 2 + P.x * .12, my = Math.min(ny, ey) - Math.abs(P.x) * .22, n = s === 2 ? 9 : 1, B = (a, b, m, k) => (1 - k) * (1 - k) * a + 2 * k * (1 - k) * m + k * k * b;
+      c.lineCap = s === 2 ? 'butt' : 'round';
+      for (const [w, dark] of [[17, true], [13, false]]) for (let i = 0; i < n; i++){ c.strokeStyle = dark ? '#1a1018' : s === 2 ? i % 2 ? '#d99a2b' : '#7a2c9c' : '#b3a78e'; c.lineWidth = w + (s === 2 && i % 2 ? 2 : 0); c.beginPath(); for (let j = 0; j <= 5; j++){ const k = (i + j / 5) / n; c.lineTo(B(nx, ex, mx, k), B(ny, ey, my, k)); } c.stroke(); }
+    }
 
     // 가면
     V.head = { x: cx, y: cy };
     const K = V.kick, kq = K ? t - K.t0 : 9, kd = kq < 1.6 ? Math.exp(-kq * 4.4) * (calm ? .35 : 1) : 0, kw = kd * Math.cos(kq * 17);
-    c.save(); c.translate(cx + (kd ? K.x * kw : 0), cy + nod + (kd ? K.y * kd : 0)); c.rotate(V.lean * .006 + (kd ? K.r * kw : hurt ? .06 : 0)); if (kd && K.sq) c.scale(1 + K.sq * kw * .7, 1 - K.sq * kw);
+    c.save(); c.translate(cx + (kd ? K.x * kw : 0), cy + nod + (kd ? K.y * kd : 0)); c.rotate(V.lean * .006 + P.r + P.spin + (kd ? K.r * kw : hurt ? .06 : 0)); c.scale(P.s, P.s); if (kd && K.sq) c.scale(1 + K.sq * kw * .7, 1 - K.sq * kw);
     if (s === 2) for (const [d, col] of [[-1, '#8b1f55'], [1, '#c58f22']]){
       const sw = Math.sin(t * 1.7 + d) * 3; c.fillStyle = col; c.beginPath(); c.moveTo(d * 4, -22); c.quadraticCurveTo(d * 30, -52, d * (44 + sw), -12 + sw); c.quadraticCurveTo(d * 30, -24, d * 20, -8); c.fill();
       c.fillStyle = '#ffd84d'; c.beginPath(); c.arc(d * (44 + sw), -10 + sw, 3.6, 0, TAU); c.fill();
@@ -127,32 +144,34 @@
     c.fillStyle = g; c.beginPath(); c.moveTo(-21, -8); c.bezierCurveTo(-22, -36, 22, -36, 21, -8); c.bezierCurveTo(21, 14, 10, 28, 0, 29); c.bezierCurveTo(-10, 28, -21, 14, -21, -8); c.fill();
     if (s === 1){ c.save(); c.clip(); c.fillStyle = '#17131c'; c.beginPath(); c.moveTo(3, -34); c.lineTo(30, -34); c.lineTo(30, 34); c.lineTo(-4, 34); c.lineTo(5, 4); c.fill(); c.strokeStyle = '#e0a52e'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(3, -34); c.lineTo(5, 4); c.lineTo(-4, 34); c.stroke(); c.restore(); }
     // 눈: 고르는 쪽을 따라 움직임
-    const lx = V.look * 1.6, ly = V.focus === 'me' ? 1.6 : V.focus === 'dl' ? -1 : 0, blink = (t % 4.3) < .12;
+    const lx = P.lx, ly = P.ly, blink = (t % 4.3) < .12 && P.wide < .3, W = 1 + P.wide * .3;
     for (const d of [-1, 1]){
       c.fillStyle = s === 1 && d > 0 ? '#050308' : '#120b14'; c.beginPath();
-      if (s === 2){ c.moveTo(d * 3, -3); c.lineTo(d * 16, -11); c.lineTo(d * 14, 0); c.closePath(); } else c.ellipse(d * 9, -5, 5, hurt ? 2.2 : 6.6, 0, 0, TAU);
+      if (s === 2){ c.moveTo(d * 3, -3); c.lineTo(d * 16, -11 - P.wide * 5); c.lineTo(d * 14, P.wide * 3); c.closePath(); } else c.ellipse(d * 9, -5, 5 * W, hurt ? 2.2 : 6.6 * W, 0, 0, TAU);
       c.fill();
       if (!blink){ c.fillStyle = ['#ffd98a', '#ffb52e', '#ff3b6e'][s]; c.fillRect(Math.round(d * 9 + lx - 1), Math.round(-5 + ly - 1), 3, 3); }
       if (s === 2){ c.fillStyle = '#c12447'; c.beginPath(); c.moveTo(d * 10, 3); c.lineTo(d * 12, 8); c.lineTo(d * 10, 15); c.lineTo(d * 8, 8); c.fill(); }
     }
     // 입
-    const open = laugh ? 15 + Math.sin(t * 22) * 2 : hurt ? 3 : V.face === 'smile' ? 11 : 7, wide = laugh || V.face === 'smile' ? 15 : 12;
-    c.fillStyle = s === 1 ? '#0a060c' : '#160c16'; c.beginPath(); c.moveTo(-wide, 9); c.quadraticCurveTo(0, hurt ? 6 : 14, wide, 9); c.quadraticCurveTo(0, 13 + open, -wide, 9); c.fill();
+    const open = laugh ? 15 + Math.sin(t * 22) * 2 : hurt ? 3 : F === 'smile' ? 11 : 7, wide = laugh || F === 'smile' ? 15 : 12;
+    c.fillStyle = s === 1 ? '#0a060c' : '#160c16'; c.beginPath(); if (P.o || gasp) c.ellipse(P.o ? 3 : 0, 14, P.o ? 3 : 6, P.o ? 3.4 : 7, 0, 0, TAU); else { c.moveTo(-wide, 9); c.quadraticCurveTo(0, hurt ? 6 : 14, wide, 9); c.quadraticCurveTo(0, 13 + open, -wide, 9); } c.fill();
     if (s === 1){ c.strokeStyle = '#e0a52e'; c.lineWidth = 1; c.stroke(); }
-    if (!hurt){ c.strokeStyle = '#efe6d0'; c.lineWidth = 1; for (let i = -2; i <= 2; i++){ c.beginPath(); c.moveTo(i * 4.4, 12.4); c.lineTo(i * 4.2, 12.4 + open * .33); c.stroke(); } }
+    if (!hurt && !gasp && !P.o){ c.strokeStyle = '#efe6d0'; c.lineWidth = 1; for (let i = -2; i <= 2; i++){ c.beginPath(); c.moveTo(i * 4.4, 12.4); c.lineTo(i * 4.2, 12.4 + open * .33); c.stroke(); } }
     // 하트를 잃을 때마다 금이 감
     const CR = [[[-20, -14], [-12, -10], [-14, -3], [-8, 2]], [[14, 20], [9, 12], [13, 6], [6, 2]], [[4, -29], [2, -20], [7, -15], [3, -9]], [[-16, 14], [-9, 12], [-10, 20], [-4, 24]], [[20, -10], [14, -14], [15, -20], [8, -24]]];
     c.strokeStyle = s === 1 ? '#7a2038' : '#2a1a20'; c.lineWidth = 1.4;
     for (let i = 0; i < Math.min(V.cracks, 5); i++){ c.beginPath(); CR[i].forEach((p, k) => k ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); }
     // 모자
     if (s === 0){ c.fillStyle = 'rgba(38,130,92,.92)'; c.beginPath(); c.moveTo(-24, -14); c.quadraticCurveTo(0, -26, 24, -14); c.quadraticCurveTo(0, -4, -24, -14); c.fill(); c.fillStyle = '#123c2c'; c.fillRect(-21, -20, 42, 4); }
-    if (s === 1){ c.fillStyle = '#332a3c'; c.fillRect(-19, -52, 38, 32); c.beginPath(); c.ellipse(0, -21, 31, 5, 0, 0, TAU); c.fill(); c.fillStyle = '#c58f22'; c.fillRect(-19, -30, 38, 5); c.fillStyle = '#5c4f68'; c.fillRect(-17, -51, 4, 20); }
+    if (s === 1){ c.save(); c.translate(0, -P.hat); c.rotate(P.hat * .012); c.fillStyle = '#332a3c'; c.fillRect(-19, -52, 38, 32); c.beginPath(); c.ellipse(0, -21, 31, 5, 0, 0, TAU); c.fill(); c.fillStyle = '#c58f22'; c.fillRect(-19, -30, 38, 5); c.fillStyle = '#5c4f68'; c.fillRect(-17, -51, 4, 20); c.restore(); }
     if (s === 2){ c.fillStyle = '#4c2468'; c.beginPath(); c.moveTo(-20, -17); c.quadraticCurveTo(0, -70, 20, -17); c.quadraticCurveTo(0, -26, -20, -17); c.fill(); c.fillStyle = '#ffd84d'; c.beginPath(); c.arc(0, -46, 4, 0, TAU); c.fill(); }
     if (V.mess) Attacks.MESS[V.mess.k](c, V.mess.a, t);
     c.restore();
   }
+  // 손을 들면 손가락이 위로 가게 뒤집힘
+  const raised = h => Math.max(0, Math.min(1, (131 - h.y) / 6));
   function glove(h, side){
-    c.save(); c.translate(Math.round(h.x), Math.round(h.y)); c.scale(side, 1);
+    c.save(); c.translate(Math.round(h.x), Math.round(h.y)); const u = 1 - 2 * raised(h); c.scale(side, Math.abs(u) < .15 ? .15 : u);
     c.fillStyle = '#d9cfba'; c.fillRect(-9, -11, 18, 4); c.fillStyle = '#c12447'; c.fillRect(-9, -8, 18, 2);
     c.fillStyle = '#f0e9d8'; box(c, -9, -6, 18, 12, 4); c.fill();
     const tap = h.tap ? Math.max(0, Math.sin(performance.now() / 70)) * 3 : 0;
@@ -184,7 +203,7 @@
     }
     // 카드 더미
     if (V.deckN){ quad(DECK[0] + .02, DECK[1] + .03, .1, .13, 'rgba(0,0,0,.45)');
-      for (let i = 0; i < V.deckN; i++){ const [x, y] = T(...DECK); c.save(); c.translate(0, -i * 2.4); quad(DECK[0], DECK[1], .1, .13, '#d9cba8'); quad(DECK[0], DECK[1] - .012, .092, .115, i === V.deckN - 1 ? '#7a1b40' : '#5a1230'); if (i === V.deckN - 1){ c.fillStyle = '#e0a52e'; c.beginPath(); c.ellipse(x, y - 1, 6, 4, 0, 0, TAU); c.fill(); } c.restore(); } }
+      for (let i = 0; i < V.deckN; i++){ const [x, y] = T(...DECK); c.save(); const up = i === V.deckN - 1 ? V.pose.corner * 7 : 0; c.translate(up * .5, -i * 2.4 - up); quad(DECK[0], DECK[1], .1, .13, '#d9cba8'); quad(DECK[0], DECK[1] - .012, .092, .115, i === V.deckN - 1 ? '#7a1b40' : '#5a1230'); if (i === V.deckN - 1){ c.fillStyle = '#e0a52e'; c.beginPath(); c.ellipse(x, y - 1, 6, 4, 0, 0, TAU); c.fill(); } c.restore(); } }
     if (V.S && V.deckN && (V.S.me.power && V.hold !== 'me' || V.S.dl.power && V.hold !== 'dl')){ const [x, y] = T(...DECK); ItemShow.aura(c, x, y, performance.now() / 1000); }
   }
   function plaque(P, who){
@@ -202,12 +221,15 @@
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1;
     room(t);
     if (V.shake > 0){ V.shake = Math.max(0, V.shake - dt * 14); if (!calm) c.translate((Math.random() - .5) * V.shake, (Math.random() - .5) * V.shake); }
-    if (V.rise > .02) bust(t);
-    table();
+    Idle.update(t, dt); const P = V.pose, j = V.tug ? Math.sin(ms / 28) * 4 : 0, show = V.rise > .02;
+    const A = { x: V.handL.x + P.Lx + j, y: V.handL.y + P.Ly, tap: V.handL.tap || P.tapL }, B = { x: V.handR.x + P.Rx - j, y: V.handR.y + P.Ry, tap: V.handR.tap || P.tapR };
+    const over = 74 + P.y + 31 * P.s > 121 && V.rise > .97;                // 머리가 탁자 위까지 나오면 탁자보다 나중에 그림
+    if (show){ body(t, A, B); if (!over) head(t); }
+    table(); if (show && over) head(t, true);
     if (S){
       S.me.items.forEach((it, i) => { const [x, y] = itemPos('me', i), on = V.focus === i; c.fillStyle = on ? 'rgba(255,214,110,.4)' : 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(x, y + 11, on ? 19 : 13, on ? 6 : 4, 0, 0, TAU); c.fill(); sprite(it, x, y - (on ? 9 : 0), on ? 2.6 : 1.9); });
     }
-    if (V.rise > .02){ const j = V.tug ? Math.sin(ms / 28) * 4 : 0, A = { ...V.handL, x: V.handL.x + j }, B = { ...V.handR, x: V.handR.x - j }; glove(A, 1); glove(B, -1); if (V.cuff) ItemShow.worn(c, A, B); }
+    if (show){ glove(A, 1); glove(B, -1); if (V.cuff) ItemShow.worn(c, { x: A.x, y: A.y + 20 * raised(A) }, { x: B.x, y: B.y + 20 * raised(B) }); Idle.extra(c, B); }
     for (const f of V.fan) drawCard(f.x, f.y, f.k, f.flip, f.joker, f.rot || 0);
     const h = V.hero;
     if (h) drawCard(h.x, h.y, h.k, h.flip, h.joker, h.rot || 0, h.flip > .5 ? 14 : 0);
