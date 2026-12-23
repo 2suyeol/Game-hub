@@ -1,12 +1,14 @@
 /*
  * hub-link.js — 공허항로를 게임 센터에 잇는 스크립트
- * 조이콘·게임패드·키보드는 게임이 직접 읽으므로, 여기서는 준비 신호만 전합니다. 기록은 게임이 records.js로 저장합니다.
+ * 게임패드와 키보드는 게임이 직접 읽고, 여기서는 게임 센터가 읽은 오른쪽 조이콘과 준비 신호를 전합니다. 기록은 게임이 records.js로 저장합니다.
  */
 (function(){
   if (!window.Hub || !Hub.inHub) return;
   Hub.usesEscape = () => true;            // 게임에서 Esc는 일시정지와 뒤로 가기
   let keyAt = -1e9;
   addEventListener('keydown', () => { keyAt = performance.now(); });
+
+  Hub.on('side', d => { if (window.VL) VL.pad.hub = { id: 'Joy-Con (R)', buttons: d.buttons, axes: d.axes, at: performance.now() }; });
 
   setInterval(() => {
     const VL = window.VL, S = VL && VL.S;

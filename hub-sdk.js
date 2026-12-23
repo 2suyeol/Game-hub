@@ -7,6 +7,7 @@
  *   Hub.on('button',  ({key, down, left}) => {})  // key: 'A' 'B' 'UP' 'DOWN' 'LEFT' 'RIGHT', left: 왼쪽 조이콘인지
  *   Hub.on('motion',  ({a, b, g}) => {})       // 조이콘 방향 (도). a 좌우, b 상하, g는 항상 0
  *   Hub.on('hands',   ({L, R}) => {})          // games.json에서 input이 'pair'인 게임만. 두 조이콘의 { a, b, va, vb }, 없는 쪽은 null (joycon.js 참고)
+ *   Hub.on('side',    ({buttons, axes}) => {})  // games.json에 hold: 'side'인 게임만. 가로로 눕혀 쥔 오른쪽 조이콘
  *   Hub.on('exit',    () => {})                // 홈으로 나가기 직전
  *   Hub.on('calibrate', ({a, b}) => {})        // X로 조준을 맞췄을 때의 기울기
  *   Hub.on('controller', ({connected}) => {})  // 조이콘 연결이 끊기거나 다시 붙었을 때

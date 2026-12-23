@@ -9,9 +9,12 @@
  *   A·ZR = A,  B = B,  X = 조준 맞추기,  + = 홈
  *   왼쪽 조이콘은 같은 자리 버튼: ▶·ZL = A,  ▼ = B,  ▲ = 조준 맞추기,  − = 홈
  *
- *   JoyCon.poll(dt) → { connected, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b, hands }
+ *   오른쪽만 쓰는 게임 (비트 슬래셔 말고 모두): JoyCon.solo(true)를 부르면 왼쪽 조이콘은 읽지 않음
+ *
+ *   JoyCon.poll(dt) → { connected, ready, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b, hands }
  *   a, b는 폰 방향 센서와 같은 약속의 각도(도): a는 왼쪽으로 돌리면 +, b는 위로 들면 +
- *   두 개를 함께 연결하면 a, b는 마지막에 버튼이나 스틱을 만진 조이콘을 따라감
+ *   ready는 지금 쓸 수 있는 조이콘이 있는지 (solo일 때는 오른쪽이나 다른 게임패드)
+ *   side: 오른쪽 조이콘을 가로로 눕혀 쥐는 게임용 { buttons, axes }. 번호는 크롬이 한 쪽 조이콘에 매기는 것과 같음 (모션 연결일 때만)
  *
  *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
  *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
@@ -24,6 +27,7 @@
   const pads = new Map();                 // HIDDevice → 상태
   let yaw = 0, pitch = 0, left = false;  // left: 마지막에 누른 조이콘이 왼쪽인지
   let active = null;                      // 조준에 쓰는 조이콘 (두 개를 연결했을 때 서로 섞이지 않게)
+  let solo = false;                       // 오른쪽 조이콘만 쓰는 중
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- WebHID ---------- */
@@ -63,6 +67,8 @@
       if (r & 4) k.add('B');
       if (r & 2) k.add('CAL');                     // X
       if (m & 2) k.add('HOME');                    // +
+      // 눕혀 쥐면 A 아래, X 오른쪽, B 왼쪽, Y 위. 그다음 SL SR, ZR, R, +, 스틱 누르기
+      st.side = [r & 8, r & 2, r & 4, r & 1, r & 32, r & 16, 0, r & 128, r & 64, m & 2, m & 4].map(Boolean);
     }
     const o = st.left ? 5 : 8;
     const x = d.getUint8(o) | (d.getUint8(o + 1) & 15) << 8, y = d.getUint8(o + 1) >> 4 | d.getUint8(o + 2) << 4;
@@ -70,7 +76,7 @@
     st.sx = clamp((x - st.mid[0]) / 1300, -1, 1);
     st.sy = clamp((y - st.mid[1]) / 1300, -1, 1);
     st.keys = k;
-    if (k.size || Math.hypot(st.sx, st.sy) > .5) active = st;
+    if (!(solo && st.left) && (k.size || Math.hypot(st.sx, st.sy) > .5)) active = st;
   }
 
   // 손을 멈추고 있을 때의 자이로 값을 0점으로 삼아 조준이 흘러가지 않게 함
@@ -123,7 +129,7 @@
   }
 
   function readMotion(st, d){
-    if (!active || performance.now() - active.at > STALE_MS) active = st;
+    if (!(solo && st.left) && (!active || performance.now() - active.at > STALE_MS)) active = st;
     const RAD = Math.PI / 180, dt = .005, s = st.left ? 1 : -1;      // 오른쪽 조이콘은 센서가 뒤집혀 있음
     for (let i = 0; i < 3; i++){
       const o = 12 + i * 12, v = n => d.getInt16(o + n * 2, true);
@@ -161,11 +167,17 @@
 
   /* ---------- Gamepad API ---------- */
   // 크롬은 조이콘 한 쪽을 가로로 쥔 것으로 보고 버튼·스틱을 돌려서 주므로, 세워 쥔 방향으로 되돌림
+  const isPair = id => /joy-con|200e/i.test(id) && !/\([lr]\)|200[67]/i.test(id);      // 크롬은 양쪽을 다 연결하면 'Joy-Con L+R' 하나로 묶어서 줌
   function readGamepad(g, keys){
     const id = (g.id || '').toLowerCase(), B = i => !!(g.buttons[i] && g.buttons[i].pressed);
     const nin = /057e|joy-con|nintendo|pro controller/.test(id);
     let map = nin ? { A: [1, 7], B: [0], CAL: [3] } : { A: [0, 7], B: [1], CAL: [3] };
     let x = g.axes[0] || 0, y = g.axes[1] || 0;
+    if (solo && isPair(id)){                       // 두 개가 하나로 묶여 있으면 오른쪽 절반만
+      for (const k in map) if (map[k].some(B)) keys.add(k);
+      if (B(9)) keys.add('HOME');
+      return [g.axes[2] || 0, -(g.axes[3] || 0)];
+    }
     if (/joy-con \(r\)|2007/.test(id)){ map = { A: [0, 7], B: [2], CAL: [1] }; [x, y] = [y, -x]; }
     else if (/joy-con \(l\)|2006/.test(id)){ map = { A: [3, 6], B: [1], CAL: [2] }; [x, y] = [-y, x]; }
     else {
@@ -179,11 +191,13 @@
   /* ---------- 매 프레임 ---------- */
   function poll(dt){
     const now = performance.now(), keys = new Set(), hands = { L: null, R: null };
-    let sx = 0, sy = 0, motion = false, connected = false;
+    let sx = 0, sy = 0, motion = false, connected = false, ready = false, side = null, leftHome = false;
     const stick = (x, y) => { if (Math.hypot(x, y) > Math.hypot(sx, sy)){ sx = x; sy = y; } };
     for (const [dev, st] of pads){
       if (now - st.at < STALE_MS){
         motion = connected = true; hands[st.left ? 'L' : 'R'] = readHand(st);
+        if (solo && st.left){ leftHome = st.keys.has('HOME'); continue; }
+        ready = true; if (!st.left) side = { buttons: st.side, axes: [st.sy, st.sx] };
         st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
       } else if (dev.opened && now - st.setupAt > 3000){             // 보고가 멈추면 다시 켜봄
         st.setupAt = now; setup(dev).catch(() => {});
@@ -194,9 +208,12 @@
     for (const g of list){
       if (!g || !g.connected) continue;
       const isL = /joy-con \(l\)|2006/i.test(g.id), isR = /joy-con \(r\)|2007/i.test(g.id);
-      if (isL !== isR ? hands[isL ? 'L' : 'R'] : motion && /057e|joy-con/i.test(g.id)) continue;   // WebHID로 이미 읽는 조이콘
-      const n = keys.size; connected = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = isL;
+      if (isL !== isR ? hands[isL ? 'L' : 'R'] : (solo && isPair(g.id) ? hands.R : motion) && /057e|joy-con/i.test(g.id)) continue;   // WebHID로 이미 읽는 조이콘
+      connected = true;
+      if (solo && isL){ const k = new Set(); readGamepad(g, k); leftHome = leftHome || k.has('HOME'); continue; }
+      const n = keys.size; ready = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = isL;
     }
+    if (leftHome && !ready) keys.add('HOME');                        // 왼쪽만 켜져 있어도 홈으로는 나갈 수 있게
     const mag = Math.hypot(sx, sy);
     if (mag > DEAD){
       const f = Math.min(1, (mag - DEAD) / (1 - DEAD)) / mag;
@@ -205,12 +222,17 @@
       if (sx > .5) keys.add('RIGHT'); if (sx < -.5) keys.add('LEFT');
       if (sy > .5) keys.add('UP');    if (sy < -.5) keys.add('DOWN');
     }
-    return { connected, motion, left, keys, a: ((yaw % 360) + 360) % 360, b: pitch, hands };
+    return { connected, ready, motion, left, side, keys, a: ((yaw % 360) + 360) % 360, b: pitch, hands };
   }
 
   window.JoyCon = {
     poll,
     canMotion: !!hid,
+    solo(on){                              // 게임을 켜고 끌 때 부름
+      solo = on; if (!on) return;
+      left = false;
+      if (active && active.left) active = [...pads.values()].find(s => !s.left) || null;
+    },
     recenter(){ yaw = 0; pitch = 0; },
     centerHands(){ for (const st of pads.values()) if (st.q) st.q = spin(st.q, -heading(st.q)); },
     // 사용자가 클릭했을 때만 부를 수 있음 (브라우저 규칙)

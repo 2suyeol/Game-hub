@@ -229,7 +229,7 @@ document.title = C.title;
 $('#brand').textContent = C.title;
 
 let games = [], sel = 0, current = null, padOverride = null;
-let joy = { connected: false, motion: false, keys: new Set(), a: 0, b: 0, hands: { L: null, R: null } }, lastFrame = 0;
+let joy = { connected: false, ready: false, motion: false, keys: new Set(), a: 0, b: 0, hands: { L: null, R: null } }, lastFrame = 0;
 let ref = null, cur = { x: .5, y: .5 }, lastPtr = null;
 let homeHeld = false, homeDownAt = 0, lastActivity = performance.now(), loadTimer = null;
 let actO = null;
@@ -366,7 +366,7 @@ function setStatus(){
   const on = joy.connected, { L, R } = joy.hands, both = !!(L && R);
   $('#dot').classList.toggle('on', on);
   $('#statusText').textContent = !on ? '조이콘을 기다리는 중' : both ? '조이콘 2개 연결됨' : joy.motion ? `${L ? '왼쪽' : '오른쪽'} 조이콘 연결됨` : '컨트롤러 연결됨 · 스틱 조준';
-  $('#hidTop').textContent = joy.motion ? '하나 더 연결' : '모션 연결';      // 두 개를 쓰는 게임이 있음
+  $('#hidTop').textContent = !joy.motion ? '모션 연결' : L ? '오른쪽 연결' : '하나 더 연결';      // 오른쪽은 모든 게임에, 왼쪽은 비트 슬래셔에 필요함
   $('#hidTop').hidden = both || !JoyCon.canMotion;
   const home = $('#home'), gate = !on && !bypass, was = home.classList.contains('waiting');
   $('#join').hidden = !gate;
@@ -379,7 +379,7 @@ function setStatus(){
 }
 function lostBanner(show){
   const el = $('#lost');
-  el.textContent = '조이콘 연결이 끊겼습니다. 아무 버튼이나 눌러 깨워주세요';
+  el.textContent = joy.connected ? '오른쪽 조이콘이 꺼져 있습니다. 오른쪽 조이콘의 버튼을 눌러 깨워주세요' : '조이콘 연결이 끊겼습니다. 아무 버튼이나 눌러 깨워주세요';
   el.hidden = !show || !current;
 }
 async function connectMotion(){
@@ -398,11 +398,11 @@ function readJoy(now){
   const dt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 0; lastFrame = now;
   const before = joy; joy = JoyCon.poll(dt);
   if (joy.connected !== before.connected || joy.motion !== before.motion || ['L', 'R'].some(h => !joy.hands[h] !== !before.hands[h])) setStatus();
-  if (joy.connected !== before.connected){
-    if (joy.connected) bypass = false;
-    lostBanner(!joy.connected);
-    toGame({ type: 'controller', connected: joy.connected });
-    toast(joy.connected ? '조이콘이 연결됐습니다' : '조이콘 연결이 끊겼습니다');
+  if (joy.ready !== before.ready){          // 오른쪽만 쓰는 게임에서는 왼쪽이 켜져 있어도 오른쪽이 꺼지면 끊긴 것
+    if (joy.ready) bypass = false;
+    lostBanner(!joy.ready);
+    toGame({ type: 'controller', connected: joy.ready });
+    toast(joy.ready ? '조이콘이 연결됐습니다' : '조이콘 연결이 끊겼습니다');
   }
   for (const k of held) if (!joy.keys.has(k)) onButton(k, false);
   for (const k of joy.keys){
@@ -412,8 +412,11 @@ function readJoy(now){
   }
   held = joy.keys;
   if (current && current.input === 'pair') sendHands(now);
-  else if (joy.connected && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
+  else if (joy.ready && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
+  if (current && current.hold === 'side' && joy.side) toGame(Object.assign({ type: 'side' }, joy.side));
 }
+/* 비트 슬래셔처럼 두 개를 쓰는 게임이 아니면 게임을 하는 동안 왼쪽 조이콘은 읽지 않음 */
+function useRightOnly(on){ JoyCon.solo(on); joy = JoyCon.poll(0); }
 /* 양손에 하나씩 쥐는 게임: 조준 대신 두 조이콘의 방향과 빠르기를 따로 보냄 */
 function sendHands(now){
   const { L, R } = joy.hands;
@@ -468,6 +471,7 @@ function onOrientation(o){
 function onButton(k, down){
   if (RecordRoom.isOpen) return;
   if (k === 'HOME'){ homeHeld = down; if (down) homeDownAt = performance.now(); return; }
+  if (down && current && !PadForm.isOpen) $('#hint').classList.remove('show');            // 시작하면 안내가 게임 화면을 가리지 않게
   if (k === 'CAL'){
     if (!down || !current || current.input === 'camera' || PadForm.isOpen) return;
     ref = { a: joy.a, b: joy.b }; JoyCon.centerHands();
@@ -485,7 +489,6 @@ function onButton(k, down){
     else if (k === 'A') launch(games[sel]);
     return;
   }
-  if (down) $('#hint').classList.remove('show');            // 시작하면 안내가 게임 화면을 가리지 않게
   if (current.mode === 'compat') compatButton(k, down);
   else toGame({ type: 'button', key: k, down, left: joy.left });
 }
@@ -529,6 +532,7 @@ async function launch(g){
   if (!g || current) return;
   current = g; padOverride = null; ref = null; lastPtr = null; cur = { x: .5, y: .5 };
   lastActivity = performance.now();
+  useRightOnly(g.input !== 'pair');
   showLoading(g);
   $('#home').hidden = true; $('#stage').hidden = false;
   cursor.style.display = (g.mode === 'compat' && (g.pad || 'motion') === 'motion') ? 'block' : 'none';
@@ -537,7 +541,7 @@ async function launch(g){
     ? 'camera; microphone; autoplay; fullscreen'
     : 'autoplay; fullscreen; gamepad');
   applyPad();
-  lostBanner(!joy.connected && !bypass);
+  lostBanner(!joy.ready && !bypass);
   toast(bypass ? 'Esc를 길게 누르면 홈으로 돌아갑니다' : '+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
   if (frame.getAttribute('src')) frame.src = 'about:blank';
   const id = ++launchId, path = await freshPath(g.path);
@@ -550,13 +554,13 @@ async function launch(g){
 frame.addEventListener('load', () => {
   if (!current || !frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') return;
   if (current.mode === 'compat') hideLoading();
-  toGame({ type: 'hello', game: current.id, connected: joy.connected, left: joy.left });
+  toGame({ type: 'hello', game: current.id, connected: joy.ready, left: joy.left });
 });
 
 function exitGame(msg){
   if (!current) return;
   toGame({ type: 'exit' });                     // 게임이 카메라·소리를 정리할 기회
-  current = null; padOverride = null; homeHeld = false;
+  current = null; padOverride = null; homeHeld = false; useRightOnly(false);
   cursor.style.display = 'none'; ring.style.display = 'none';
   hideLoading(); lostBanner(false);
   $('#home').hidden = false;

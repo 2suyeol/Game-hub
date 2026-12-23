@@ -1714,7 +1714,7 @@ function tutGuide(){
   const J=window.JoyGuide,T=S.tut;if(!J)return;
   if(!T||T.clearT||!joyTut()||S.mode!=='play'&&S.mode!=='levelup'){J.hide();return;}
   const o=Object.assign({},TUT[T.step].joy()),jt=joyT();for(const k of['tap','hold'])if(o[k])o[k]=PB(o[k]);
-  if(jt==='nin')o.kind='pair';else{o.kind=jt==='joyL'?'L':'R';o.side=true;}
+  if(jt==='nin')o.kind='pair';else{o.kind='R';o.side=true;}
   J.show(o);
 }
 function drawTutTop(){
@@ -1731,7 +1731,7 @@ function drawTutTop(){
     ctx.textAlign='left';ctx.font='900 19px '+KFONT;ctx.fillStyle='#ffb3c2';ctx.fillText('이 빨간 점만 안 맞으면 돼요',P.x-60,Math.min(P.y-44,208));}
 }
 // 축제판 튜토리얼 = 조이콘 기준 (다른 패드를 실제로 쓰는 중이면 그 패드 이름)
-const isNinT=t=>t==='nin'||t==='joyL'||t==='joyR';
+const isNinT=t=>t==='nin'||t==='joyR';
 function joyTut(){return FEST&&!isTouch&&!(pad.on&&!isNinT(pad.type)&&usePad());}
 const joyT=()=>pad.on&&isNinT(pad.type)?pad.type:'joyR';   // 연결 전엔 조이콘 (R) 한 쪽 기준
 const JI=a=>(padCustom?PADMAP:PAD_DEFS[joyT()])[a]||[0];
@@ -2143,7 +2143,7 @@ function gatherInput(){
    ========================================================= */
 // 기본 버튼: 표준 매핑 번호(0 아래·1 오른쪽·2 왼쪽·3 위). 닌텐도는 A(오른쪽)가 사격
 const PAD_DEFS={xbox:{shot:[0,7],bomb:[1,3],focus:[2,4,5,6],pause:[9],back:[8]},nin:{shot:[1,7],bomb:[0,3],focus:[2,4,5,6],pause:[9],back:[8]}};
-PAD_DEFS.joyR=PAD_DEFS.joyL={shot:[1],bomb:[0,3],focus:[2,4,5],pause:[9],back:[8]};   // 가로 조이콘: 사격은 무조건 오른쪽 버튼(R: X / L: ▶)
+PAD_DEFS.joyR={shot:[1],bomb:[0,3],focus:[2,4,5],pause:[9],back:[8]};   // 가로 조이콘: 사격은 오른쪽 버튼 X
 const padDef=t=>JSON.parse(JSON.stringify(PAD_DEFS[t]||PAD_DEFS.xbox));
 let padCustom=false;   // 「버튼 다시 지정」으로 직접 바꾼 적이 있으면 true → 기종이 바뀌어도 그대로
 let PADMAP=(()=>{try{const m=JSON.parse(store.get('voidlane_pad','null'));if(m&&m.shot&&m.bomb&&m.focus&&m.pause&&m.back){padCustom=true;return m;}}catch(e){}return padDef('xbox');})();
@@ -2154,17 +2154,29 @@ const BTN_NAMES={xbox:['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R
   nin:['B','A','Y','X','L','R','ZL','ZR','−','+','L스틱','R스틱','↑','↓','←','→','HOME'],
   // 조이콘 한 쪽을 가로로 쥐었을 때 (크롬이 위치 기준으로 다시 매김: 0 아래·1 오른쪽·2 왼쪽·3 위, SL·SR = 어깨)
   joyR:['A','X','B','Y','SL','SR','ZL','ZR','R','+','스틱','R스틱','↑','↓','←','→','HOME'],
-  joyL:['▼','▶','◀','▲','SL','SR','ZL','ZR','L','−','스틱','R스틱','↑','↓','←','→','캡처'],
   ps:['✕','○','□','△','L1','R1','L2','R2','Share','Options','L3','R3','↑','↓','←','→','PS']};
 const btnName=i=>(BTN_NAMES[pad.type]||BTN_NAMES.xbox)[i]||('버튼'+i);
 const PB=a=>joyTut()?(a==='focus'?FLBL():JN(a)[0]):(PADMAP[a]||[0]).map(btnName)[0];   // 축제판은 키보드로 시험할 때도 조이콘 이름으로
 function usePad(){return lastInput==='pad'||(pad.on&&!keyUsed&&lastInput!=='touch');}
 const okLbl=()=>PB('shot');
+/* 조이콘은 오른쪽만 씀. 왼쪽은 빼고, 크롬이 양쪽을 'Joy-Con L+R' 하나로 묶어 주면 오른쪽 절반을 눕혀 쥔 번호로 바꿈.
+   게임 센터가 모션으로 읽는 오른쪽 조이콘(pad.hub)이 있으면 그것을 먼저 씀 */
+function rightJoy(g){
+  const t=padType(g.id);if(t==='joyL')return null;
+  if(t!=='nin'||!/joy-con|200e/i.test(g.id))return g;
+  const a=g.axes,b=g.buttons;return{id:'Joy-Con (R)',mapping:'standard',axes:[-(a[3]||0),a[2]||0],buttons:[1,3,0,2,20,21,-1,7,5,9,11].map(i=>b[i])};
+}
+function readPads(){
+  let l=[];try{l=navigator.getGamepads?Array.from(navigator.getGamepads()):[];}catch(e){}
+  l=l.filter(g=>g&&g.connected!==false).map(rightJoy).filter(Boolean);
+  const h=pad.hub;if(h&&performance.now()-h.at<400){l=l.filter(g=>padType(g.id)!=='joyR');l.push({id:h.id,mapping:'standard',axes:h.axes,buttons:h.buttons.map(p=>({pressed:p}))});}
+  return l;
+}
 function pollPads(){
-  let gps=[];try{gps=navigator.getGamepads?Array.from(navigator.getGamepads()):[];}catch(e){gps=[];}
+  const gps=readPads();
   const st={u:0,d:0,l:0,r:0,shot:0,bomb:0,focus:0,pause:0,back:0,raw:[]};let n=0;
   for(const g of gps){
-    if(!g||g.connected===false)continue;n++;pad.id=g.id;pad.type=padType(g.id);
+    n++;pad.id=g.id;pad.type=padType(g.id);
     let x=g.axes[0]||0,y=g.axes[1]||0;
     for(let k=0;k<PADROT;k++){const t=x;x=-y;y=t;}
     if(g.mapping!=='standard'&&g.axes.length>9){const h=g.axes[9];        // 일부 컨트롤러의 십자키(햇 스위치)
@@ -2183,7 +2195,7 @@ function pollPads(){
 const padEdge=a=>!!(pad.st[a]&&!pad.prev[a]);
 function rumble(ms,strong,weak){
   if(!pad.on||(S&&S.demo))return;
-  try{for(const g of navigator.getGamepads()){const v=g&&g.vibrationActuator;if(v&&v.playEffect){const r=v.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak});if(r&&r.catch)r.catch(()=>{});}}}catch(e){}
+  try{for(const g of navigator.getGamepads()){const v=g&&padType(g.id)!=='joyL'&&g.vibrationActuator;if(v&&v.playEffect){const r=v.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak});if(r&&r.catch)r.catch(()=>{});}}}catch(e){}
 }
 const INI_CH=' 0123456789';
 const sidStep=d=>SIDFREE[(SIDFREE.indexOf(S.iniPos)+d+SIDFREE.length)%SIDFREE.length];
@@ -2242,7 +2254,7 @@ function padCapture(){
   if(Rm.i>=PADACT.length){padCustom=true;store.set('voidlane_pad',JSON.stringify(PADMAP));S.remap=null;S.msg={text:'버튼 설정을 저장했어요!',t:160};sfx('lvup');}
 }
 function drawPadBadge(){
-  if(!pad.on)return;const nm=pad.type==='nin'?'스위치 컨트롤러':pad.type==='joyR'?'조이콘 (R)':pad.type==='joyL'?'조이콘 (L)':pad.type==='ps'?'PlayStation 패드':'게임패드';
+  if(!pad.on)return;const nm=pad.type==='nin'?'스위치 컨트롤러':pad.type==='joyR'?'조이콘 (R)':pad.type==='ps'?'PlayStation 패드':'게임패드';
   ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='800 12px '+KFONT;
   ctx.fillStyle=pad.justConnected>0&&(bgT>>3)&1?'#ffe27a':'#5dffa8';ctx.fillText('● '+nm+' 연결됨'+(pad.n>1?' ×'+pad.n:''),16,H-22);ctx.restore();
 }
@@ -2256,7 +2268,7 @@ function drawPadCfg(){
   let x=50,y=78;head('연결 방법',x,y);y+=26;
   const tips=['조이콘 · 프로콘: PC의 블루투스 설정 → 장치 추가 → 컨트롤러 옆','  작은 동기화 버튼을 길게 눌러 불빛이 움직일 때 선택',
     'Xbox · PlayStation 패드: USB 케이블이나 블루투스로 연결','크롬 · 엣지 권장. 연결 후 게임 화면에서 버튼을 한 번 눌러야 인식돼요',
-    '조이콘 한 쪽만 쓸 땐 가로로 눕혀 쥐세요 (SL·SR이 위로). 버튼이나 방향이','  이상하면 아래 「버튼 다시 지정」·「스틱 방향 회전」으로 맞춰 주세요'];
+    '조이콘은 오른쪽 하나를 가로로 눕혀 쥐세요 (SL·SR이 위로). 버튼이나 방향이','  이상하면 아래 「버튼 다시 지정」·「스틱 방향 회전」으로 맞춰 주세요'];
   ctx.font='600 12.5px '+KFONT;ctx.fillStyle='#c8d0ea';for(const t of tips){ctx.fillText(t,x,y);y+=21;}
   // 현재 버튼
   y+=14;head('지금 버튼',x,y);y+=26;
