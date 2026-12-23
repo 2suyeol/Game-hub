@@ -1113,10 +1113,10 @@ setInterval(() => {
 }, 200);
 
 (async () => {
-  try{ db = await openDB(); await refreshSongs(); }
+  drawRows(); showCons(true); requestAnimationFrame(loop);          // 곡 보관함이 늦게 열려도 조이콘 연결은 바로 보이게
+  try{ db = await Promise.race([openDB(), new Promise((r,no) => setTimeout(no, 3000, new Error('응답 없음')))]); await refreshSongs(); }
   catch(e){ console.warn('보관함을 열 수 없습니다', e); }
   restoreSetup(); renderRank(); showCons(true);
-  requestAnimationFrame(loop);
   Hub.ready();
 })();
 </script>

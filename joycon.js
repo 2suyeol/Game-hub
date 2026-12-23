@@ -27,6 +27,7 @@
  *   JoyCon.report()  조이콘마다 어디까지 됐는지 (joy-check.js가 씀)
  */
 (function(){
+  const VERSION = +((document.currentScript || {}).src || '').split('?v=')[1] || 0;     // index.html에 적힌 v 숫자
   const NINTENDO = 0x057e, LEFT = 0x2006, RIGHT = 0x2007;
   const opt = Object.assign({ gyroScale: 1, flipYaw: false, flipPitch: false, stickYawSpeed: 60, stickPitchSpeed: 40 },
     (window.HUB_CONFIG || {}).joycon);
@@ -272,7 +273,7 @@
   }
 
   window.JoyCon = {
-    poll, version: 7,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
+    poll, version: VERSION,                 // 점검 화면에 나오고, 게임이 게임 센터가 예전 것인지 볼 때도 씀
     canMotion: !!hid,
     solo(on, byTilt){                      // 게임을 켜고 끌 때 부름. byTilt: 움직임으로만 조준
       solo = on; tilt = !!(on && byTilt); if (!on) return;

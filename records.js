@@ -26,7 +26,8 @@
     const now = get(KEY);
     if (now === raw) return list;
     raw = now; made = {};
-    try{ list = JSON.parse(now) || []; }catch(e){ list = []; }
+    try{ list = JSON.parse(now); }catch(e){}
+    if (!Array.isArray(list)) list = [];
     list = list.filter(r => r && r.game && typeof r.score === 'number').map(r => Object.assign({}, r, { sid: String(r.sid || r.name || '익명') }));
     return list;
   }

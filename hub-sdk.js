@@ -32,6 +32,7 @@
  */
 (function(){
   const inHub = window.parent !== window;
+  const NEEDS = 8;            // 게임들이 필요로 하는 게임 센터 버전 (index.html의 v 숫자). 게임이 게임 센터의 새 기능을 쓰게 되면 함께 올림
   const listeners = {};
   const streams = [];
 
@@ -77,8 +78,25 @@
     const d = e.data;
     if (!d || d.hub !== 1) return;
     if (d.type === 'exit') stopCameras();
+    if (d.type === 'hello' && !(d.v >= NEEDS) && renew(d.game)) return;
     emit(d.type, d);
   });
+
+  /* 게임 파일은 켤 때마다 새로 받지만, 게임 센터 화면은 탭을 열어 둔 채면 예전 것이 남아 있음.
+     그러면 조이콘 신호를 못 받는 등 짝이 안 맞으므로 게임 센터를 새로 읽게 함. 1분 안에 또 그러면 직접 하도록 알려줌 */
+  function renew(game){
+    try{
+      const last = +sessionStorage.getItem('hub-renewed') || 0;
+      if (Date.now() - last > 60000){
+        sessionStorage.setItem('hub-renewed', Date.now()); sessionStorage.setItem('hub-reopen', game || '');
+        window.parent.location.reload(); return true;
+      }
+    }catch(e){}
+    const p = document.createElement('p');
+    p.textContent = '게임 센터가 예전 버전입니다. 첫 화면에서 Ctrl+Shift+R을 눌러주세요';
+    p.style.cssText = 'position:fixed;left:50%;top:3vh;transform:translateX(-50%);z-index:99;margin:0;padding:.7em 1.4em;border-radius:99px;background:#c8203a;color:#fff;font:700 max(18px,2.4vh)/1.4 sans-serif;white-space:nowrap';
+    document.body.append(p); return false;
+  }
 
   // 게임이 켠 카메라를 기억했다가 나갈 때 자동으로 끔 (다음 카메라 게임이 정상적으로 켜지도록)
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){

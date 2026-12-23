@@ -172,12 +172,12 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=7"></script>
-<script src="joycon.js?v=7"></script>
-<script src="joy-check.js?v=7"></script>
-<script src="pad-form.js?v=7"></script>
-<script src="records.js?v=7"></script>
-<script src="record-room.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="joycon.js?v=8"></script>
+<script src="joy-check.js?v=8"></script>
+<script src="pad-form.js?v=8"></script>
+<script src="records.js?v=8"></script>
+<script src="record-room.js?v=8"></script>
 </head>
 <body>
 
@@ -270,6 +270,12 @@ async function loadGames(){
     return;
   }
   renderGrid(); select(0);
+  let id = null;                                  // 예전 화면이라 게임이 새로 읽게 한 경우 (hub-sdk.js의 renew): 고른 게임을 다시 엶
+  try{ id = sessionStorage.getItem('hub-reopen'); sessionStorage.removeItem('hub-reopen'); }catch(e){}
+  const again = games.findIndex(g => g.id === id);
+  if (again < 0) return;
+  select(again);
+  setTimeout(() => { if (!joy.connected) enterWithoutJoycon(); launch(games[again]); }, 1200);      // 조이콘이 다시 붙을 시간
 }
 
 /* 게임 한 개 = 트럼프 카드 한 장. 숫자와 무늬는 games.json 순서대로 붙고, "card": "JOKER"면 조커 카드가 됨 */
@@ -596,7 +602,7 @@ async function launch(g){
 frame.addEventListener('load', () => {
   if (!current || !frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') return;
   if (current.mode === 'compat') hideLoading();
-  toGame({ type: 'hello', game: current.id, connected: joy.ready, left: joy.left });
+  toGame({ type: 'hello', game: current.id, connected: joy.ready, left: joy.left, v: JoyCon.version });
 });
 
 function exitGame(msg){
