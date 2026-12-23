@@ -27,14 +27,14 @@
   {
     "id": "rhythm",
     "title": "비트 슬래셔",
-    "desc": "날아오는 큐브를 화살표 방향대로 베세요.",
+    "desc": "양손에 조이콘을 쥐고 날아오는 큐브를 베세요.",
     "path": "games/rhythm/index.html",
-    "input": "camera",
+    "input": "pair",
     "mode": "sdk",
-    "pad": "camera",
+    "pad": "swing",
     "icon": "games/rhythm/card.svg",
     "emoji": "⚔️",
-    "padHint": "카메라에서 2~3m 떨어져 서세요. A를 누르면 시작합니다."
+    "padHint": "양손에 조이콘을 하나씩 쥐세요."
   },
   {
     "id": "orbit",

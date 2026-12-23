@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>BEAT SLASHER — 모션캡쳐 리듬게임</title>
+<title>비트 슬래셔</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,6 @@
 
   #stage{ position:fixed; inset:0; }
   #game{ width:100%; height:100%; display:block; }
-  #cam{ display:none; }
 
   .panel{
     position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
@@ -33,22 +32,22 @@
   }
   .panel.hidden{ display:none; }
   .card{
-    width:min(980px,100%); max-height:92vh; overflow-y:auto;
+    width:min(1080px,100%); max-height:calc((100vh - 32px)/var(--z,1)); overflow-y:auto; zoom:var(--z,1);
     display:grid; grid-template-columns:1.25fr .95fr;
     border:1px solid var(--line);
     background:linear-gradient(180deg, rgba(14,17,25,.96), rgba(7,8,13,.96));
   }
-  .card > section{ padding:34px; }
+  .card > section{ padding:min(34px,3.4vh) 34px; }
   .card > section + section{ border-left:1px solid var(--line); }
 
-  .eyebrow{ font-family:var(--display); font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--dim); margin-bottom:14px; }
-  h1{ font-family:var(--display); font-size:clamp(36px,5vw,58px); font-weight:700; line-height:.92; }
+  .eyebrow{ font-family:var(--display); font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--dim); margin-bottom:min(14px,1.4vh); }
+  h1{ font-family:var(--display); font-size:min(56px,6.6vh); font-weight:700; line-height:1; }
   h1 .l{ color:var(--left); } h1 .r{ color:var(--right); }
-  .tag{ margin-top:14px; color:var(--dim); font-size:14px; line-height:1.65; max-width:40ch; }
+  .tag{ margin-top:min(12px,1.3vh); color:#A7B0BE; font-size:15px; line-height:1.55; word-break:keep-all; }
 
-  .field{ margin-top:22px; }
-  .field > label{ display:block; font-family:var(--display); font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); margin-bottom:8px; }
-  .file{ display:flex; align-items:center; gap:12px; border:1px dashed var(--line); background:rgba(255,255,255,.02); padding:13px 15px; cursor:pointer; transition:.18s; }
+  .field{ margin-top:min(20px,2.1vh); }
+  .field > label:not(.file){ display:block; font-family:var(--display); font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); margin-bottom:min(8px,.8vh); }
+  .file{ display:flex; align-items:center; gap:12px; border:1px dashed var(--line); background:rgba(255,255,255,.02); padding:min(13px,1.4vh) 15px; cursor:pointer; transition:.18s; }
   .file:hover{ border-color:var(--left); background:rgba(0,229,255,.05); }
   .file input{ display:none; }
   .file .name{ font-size:13.5px; }
@@ -68,7 +67,7 @@
   .seg button + button{ border-left:1px solid var(--line); }
   .seg button[aria-pressed="true"]{ background:var(--text); color:var(--ink); }
   .start{
-    margin-top:26px; width:100%; padding:17px; border:0; cursor:pointer;
+    margin-top:min(24px,2.4vh); width:100%; padding:min(17px,1.9vh); border:0; cursor:pointer;
     background:var(--text); color:var(--ink);
     font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:.18em; text-transform:uppercase; transition:.16s;
   }
@@ -81,7 +80,7 @@
   .status.warn{ color:var(--gold); }
 
   /* 곡 목록 */
-  .songs{ border:1px solid var(--line); max-height:190px; overflow-y:auto; }
+  .songs{ border:1px solid var(--line); max-height:min(190px,17vh); overflow-y:auto; }
   .songs .s{
     display:flex; align-items:center; gap:11px; padding:11px 13px; cursor:pointer;
     border-bottom:1px solid rgba(30,36,48,.6); font-size:13.5px; transition:background .14s;
@@ -96,12 +95,14 @@
   .songs .s .del{ background:none; border:0; color:var(--dim); cursor:pointer; font-size:16px; line-height:1; padding:0 2px; }
   .songs .s .del:hover{ color:var(--bad); }
 
-  .swatches{ display:flex; gap:10px; margin-top:10px; }
-  .sw{ flex:1; display:flex; align-items:center; gap:10px; border:1px solid var(--line); padding:11px 13px; font-size:13px; }
-  .sw .dot{ width:16px; height:16px; border-radius:50%; background:var(--line); flex:none; }
-  .sw .txt small{ display:block; color:var(--dim); font-size:11px; margin-top:2px; }
-  .calRow{ display:flex; gap:10px; margin-top:10px; }
-  .calRow button{ margin-top:0; padding:12px 10px; flex:1; font-size:12px; }
+  /* 두 조이콘의 연결 상태. 막대는 조이콘을 돌리면 따라 움직임 */
+  .cons{ display:flex; gap:10px; }
+  .con{ flex:1; display:flex; align-items:center; gap:14px; border:1px solid var(--line); padding:min(12px,1.2vh) 15px; font-size:14px; color:var(--dim); }
+  .con.on{ border-color:var(--c); color:var(--text); }
+  .con .st{ width:10px; height:38px; border-radius:5px; background:var(--line); flex:none; transform-origin:50% 100%; }
+  .con.on .st{ background:var(--c); box-shadow:0 0 14px var(--c); }
+  .con small{ display:block; color:var(--dim); font-size:12px; margin-top:2px; }
+  #conBtn{ margin:0; width:auto; flex:none; padding:0 18px; letter-spacing:.06em; border-color:var(--gold); color:var(--gold); }
 
   .rank-head{ display:flex; align-items:baseline; justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .rank-head h2{ font-family:var(--display); font-size:13px; letter-spacing:.24em; text-transform:uppercase; font-weight:600; }
@@ -124,16 +125,16 @@
 
   .hud{ position:fixed; z-index:5; pointer-events:none; font-family:var(--display); }
   #hudScore{ top:26px; left:32px; }
-  #hudScore .k{ font-size:10px; letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
-  #hudScore .v{ font-size:44px; font-weight:700; line-height:1.05; }
+  #hudScore .k{ font-size:max(11px,1.7vh); letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
+  #hudScore .v{ font-size:6.4vh; font-weight:700; line-height:1.05; }
   #hudAcc{ top:26px; right:32px; text-align:right; }
-  #hudAcc .v{ font-size:26px; font-weight:600; }
-  #hudAcc .k{ font-size:10px; letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
+  #hudAcc .v{ font-size:4.6vh; font-weight:600; }
+  #hudAcc .k{ font-size:max(11px,1.7vh); letter-spacing:.22em; color:var(--dim); text-transform:uppercase; }
   #progress{ position:fixed; top:0; left:0; height:2px; width:0%; background:linear-gradient(90deg,var(--left),var(--right)); z-index:6; }
   #warn{
     position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:6;
-    padding:10px 18px; border:1px solid var(--right); background:rgba(255,45,149,.12);
-    font-size:13px; display:none;
+    padding:1.4vh 2.6vh; border:1px solid var(--right); background:rgba(60,10,36,.94);
+    font-size:2.8vh; font-weight:700; white-space:nowrap; display:none;
   }
   #warn.on{ display:block; }
 
@@ -160,27 +161,6 @@
   .tuneTab:hover{ color:var(--text); }
   .kbd{ display:inline-block; padding:2px 6px; border:1px solid var(--line); border-radius:3px; font-family:var(--display); font-size:11px; color:var(--dim); }
 
-  /* 보정 오버레이 (수동/자동 공용) */
-  .overlay{ position:fixed; inset:0; z-index:11; display:none; }
-  .overlay.on{ display:block; }
-  #cal{ cursor:crosshair; }
-  .bar{
-    position:absolute; left:50%; bottom:34px; transform:translateX(-50%);
-    width:min(780px, calc(100% - 40px));
-    background:rgba(7,8,13,.94); border:1px solid var(--line); padding:22px 24px; cursor:default;
-  }
-  .bar .step{ font-family:var(--display); font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--dim); }
-  .bar .say{ font-size:18px; margin-top:8px; line-height:1.5; }
-  .bar .sub{ font-size:12.5px; color:var(--dim); margin-top:8px; line-height:1.6; }
-  .bar .sub.bad{ color:var(--gold); }
-  .bar .acts{ display:flex; gap:10px; margin-top:18px; align-items:center; }
-  .bar .acts button{ margin-top:0; padding:13px 20px; width:auto; }
-  .bar .acts .spacer{ flex:1; }
-  .bar .acts .hint{ font-size:11.5px; color:var(--dim); }
-  .meter{ height:3px; background:var(--line); margin-top:16px; }
-  .meter i{ display:block; height:100%; width:0%; background:var(--left); transition:width .1s linear; }
-  #calRing{ position:absolute; width:70px; height:70px; border:2px solid #fff; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; display:none; }
-
   @media (max-width:820px){
     .card{ grid-template-columns:1fr; }
     .card > section + section{ border-left:0; border-top:1px solid var(--line); }
@@ -191,21 +171,20 @@
 <body>
 
 <div id="stage">
-  <video id="cam" playsinline autoplay muted></video>
   <canvas id="game"></canvas>
 </div>
 
 <div id="progress"></div>
 <div class="hud" id="hudScore" style="display:none">
   <div class="k">점수</div><div class="v" id="scoreVal">0</div>
-  <div class="v" id="comboVal" style="font-size:20px;color:var(--dim)">—</div>
+  <div class="v" id="comboVal" style="font-size:3.4vh;color:var(--dim)">—</div>
 </div>
 <div class="hud" id="hudAcc" style="display:none">
   <div class="k">정확도</div><div class="v" id="accVal">100%</div>
 </div>
 <div id="warn"></div>
 
-<button class="tuneTab" id="tuneTab" style="display:none">보정 · S</button>
+<button class="tuneTab" id="tuneTab" style="display:none">보정 · T</button>
 <div id="tune">
   <h3>플레이 보정</h3>
   <div class="t">
@@ -214,92 +193,29 @@
     <p>노트가 음악보다 늦게 느껴지면 왼쪽(−)으로.</p>
   </div>
   <div class="t">
-    <label>스윙 감도 <b id="sensLbl">0.45</b></label>
-    <input type="range" id="sens" min="0.15" max="1.1" step="0.05" value="0.45">
-  </div>
-  <div class="t">
-    <label>판정 범위 <b id="radLbl">보통</b></label>
-    <input type="range" id="rad" min="0.06" max="0.14" step="0.01" value="0.09">
+    <label>휘두르기 세기 <b id="sensLbl">보통</b></label>
+    <input type="range" id="sens" min="120" max="460" step="20" value="220">
+    <p>휘둘러도 안 베이면 왼쪽(약하게)으로, 저절로 베이면 오른쪽(세게)으로.</p>
   </div>
   <label class="check"><input type="checkbox" id="dirCheck" checked> 화살표 방향 판정</label>
   <p class="note">끄면 방향 무시 — 훨씬 쉬워집니다.</p>
 
-  <h3 class="sep" id="trackHead">인식 보정</h3>
-  <div id="colorTunes">
-    <div class="t">
-      <label>색 허용 범위 <b id="hueLbl">20°</b></label>
-      <input type="range" id="hueTol" min="8" max="45" step="1" value="20">
-    </div>
-    <div class="t">
-      <label>최소 채도 <b id="satLbl">0.45</b></label>
-      <input type="range" id="satMin" min="0.15" max="0.8" step="0.05" value="0.45">
-      <p><b>피부·벽이 잡히면 여기를 올리세요.</b></p>
-    </div>
-    <div class="t">
-      <label>최소 크기 <b id="pixLbl">12 px</b></label>
-      <input type="range" id="minPix" min="4" max="60" step="2" value="12">
-    </div>
-    <label class="check"><input type="checkbox" id="headMask" checked> 얼굴 영역 제외</label>
-    <label class="check"><input type="checkbox" id="showMask"> 인식 영역 보기</label>
-    <p class="note">선택된 도구는 <b>진하게</b>, 무시된 후보는 회색, 제외된 얼굴은 붉게 표시됩니다.</p>
-  </div>
-</div>
-
-<!-- 자동 보정 -->
-<div class="overlay" id="auto">
-  <div class="bar">
-    <div class="step" id="acStep">자동 보정</div>
-    <div class="say" id="acSay">양손에 도구를 들고, 카메라에서 2~3m 떨어져 서세요.</div>
-    <div class="sub" id="acSub">파랑·초록·보라 계열 도구를 쓰세요. 빨강·주황·분홍은 피부색과 겹쳐 자동 보정이 실패합니다.</div>
-    <div class="meter"><i id="acMeter"></i></div>
-    <div class="acts">
-      <button class="start ghost" id="acRedo">다시</button>
-      <span class="hint" id="acHint"></span>
-      <span class="spacer"></span>
-      <button class="start ghost" id="acCancel">취소</button>
-      <button class="start" id="acDone" disabled>완료</button>
-    </div>
-  </div>
-</div>
-
-<!-- 수동 보정 -->
-<div class="overlay" id="cal">
-  <div id="calRing"></div>
-  <div class="bar">
-    <div class="step" id="calStep">1 / 2</div>
-    <div class="say" id="calSay">왼손에 든 도구를 카메라에 비추고, <b>화면에서 그 도구를 클릭</b>하세요.</div>
-    <div class="sub" id="calSub">파랑·초록·보라·청록 계열을 쓰세요. 빨강·주황·분홍은 피부색과 같은 계열이라 얼굴과 팔이 함께 잡힙니다.</div>
-    <div class="acts">
-      <button class="start ghost" id="calRedo">다시 잡기</button>
-      <span class="hint" id="calHint"></span>
-      <span class="spacer"></span>
-      <button class="start ghost" id="calCancel">취소</button>
-      <button class="start" id="calDone" disabled>완료</button>
-    </div>
-  </div>
 </div>
 
 <!-- 시작 -->
 <div class="panel" id="menu">
   <div class="card">
     <section>
-      <div class="eyebrow">카메라 앞에서 팔을 휘두르는 게임</div>
-      <h1>BEAT<br><span class="l">SLA</span><span class="r">SHER</span></h1>
-      <p class="tag">화면에서 2~3m 떨어져 서서, 날아오는 큐브를 같은 색 손으로 베세요. 화살표가 있으면 그 방향으로 긋습니다.</p>
+      <div class="eyebrow">조이콘 두 개로 하는 리듬 게임</div>
+      <h1>BEAT <span class="l">SLA</span><span class="r">SHER</span></h1>
+      <p class="tag">양손에 조이콘을 하나씩 쥐고, 날아오는 큐브를 같은 색 손으로 베세요. 화살표가 있으면 그 방향으로 휘두릅니다.</p>
 
       <div class="field">
-        <label>인식 방식</label>
-        <div class="seg" id="mode">
-          <button data-m="color" aria-pressed="true">도구 · 색 지정</button>
-          <button data-m="pose">맨손 · 자동</button>
-        </div>
-        <div class="swatches" id="swWrap">
-          <div class="sw"><span class="dot" id="swL"></span><span class="txt">왼손 도구<small id="swLt">미지정</small></span></div>
-          <div class="sw"><span class="dot" id="swR"></span><span class="txt">오른손 도구<small id="swRt">미지정</small></span></div>
-        </div>
-        <div class="calRow" id="calRow">
-          <button class="start" id="autoBtn">자동 보정</button>
-          <button class="start ghost" id="calBtn">직접 클릭해서 잡기</button>
+        <label>조이콘</label>
+        <div class="cons">
+          <div class="con" id="conL" style="--c:var(--left)"><span class="st"></span><span>왼손<small></small></span></div>
+          <div class="con" id="conR" style="--c:var(--right)"><span class="st"></span><span>오른손<small></small></span></div>
+          <button class="start ghost" id="conBtn" hidden>조이콘 연결</button>
         </div>
       </div>
 
@@ -308,8 +224,8 @@
         <div class="songs" id="songList"></div>
         <label class="file" style="margin-top:10px">
           <input type="file" id="song" accept="audio/*" multiple>
-          <span class="name">곡 추가 — 브라우저에 저장되어 다음에도 남습니다</span>
-          <span class="hint">여러 개 가능</span>
+          <span class="name">곡 추가</span>
+          <span class="hint">한 번 넣으면 이 노트북에 남아요</span>
         </label>
       </div>
 
@@ -328,7 +244,7 @@
       </div>
 
       <button class="start" id="startBtn">시작</button>
-      <div class="status" id="status">카메라를 준비하는 중…</div>
+      <div class="status" id="status"></div>
     </section>
 
     <section>
@@ -376,35 +292,27 @@
 <script src="../../records.js"></script>
 <script src="../../joy-guide.js"></script>
 <script type="module">
-import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
-const video  = $('cam');
 
 const S = {
-  screen:'menu',            // menu | autocal | cal | ready | play | result
-  mode:'color', landmarker:null,
-  target:{L:null,R:null}, colors:{L:'#00E5FF',R:'#FF2D95'},
-  track:{L:{found:false},R:{found:false}},
-  blade:{L:null,R:null}, bvec:{L:null,R:null},
-  swing:{L:{x:0,y:0},R:{x:0,y:0}}, vel:{L:0,R:0},
-
-  hueTol:20, satMin:0.45, minPix:12,
-  useHeadMask:true, showMask:false, dirCheck:true,
+  screen:'menu',            // menu | ready | tut | play | result
+  colors:{L:'#00E5FF',R:'#FF2D95'},
+  dirCheck:true,
 
   songId:'demo', songs:[], bufCache:new Map(),
   notes:[], score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0,
   audio:null, actx:null, source:null, startedAt:0,
-  segStart:0, segDur:45, offset:0, sens:0.45, rad:0.09,
+  segStart:0, segDur:45, offset:0, sens:220, rad:0.09,      // sens: 이보다 빠르면(도/초) 휘두른 것으로 봄
   diff:{ gap:0.30, k:1.5, dir:0.6, bomb:0 },
-  fx:[], shards:[], lastSeen:0, calStep:0,
-
-  ready:{ okSince:0, countStart:0, since:0, lastBeep:-1 },
-  ac:{ phase:'wait', since:0, hist:null, maxVel:0 },
+  fx:[], shards:[], pulse:0,
+  ready:{ countStart:0, lastBeep:-1 },
 };
 
-function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+function resize(){
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  document.documentElement.style.setProperty('--z', Math.max(0.7,Math.min(innerHeight/800, innerWidth/1180)).toFixed(3));   // 글자도 화면 크기에 맞춤
+}
 addEventListener('resize', resize); resize();
 
 /* =========================================================
@@ -469,186 +377,85 @@ function syncSegInputs(){
 }
 
 /* =========================================================
-   픽셀 버퍼 & 색 추적
+   두 조이콘 — 연결 상태와 휘두르기
    ========================================================= */
-const SW=160, SH=90, NP=SW*SH;
-const small = document.createElement('canvas'); small.width=SW; small.height=SH;
-const sctx = small.getContext('2d',{ willReadFrequently:true });
-const maskCv = document.createElement('canvas'); maskCv.width=SW; maskCv.height=SH;
-const mctx = maskCv.getContext('2d');
+const hands={ L:null, R:null };                        // 게임 센터가 매 프레임 보내는 { a, b, va, vb } (도, 도/초)
+const newSwing=()=>({ on:false, fired:false, t0:0, at:0, last:0, peak:0, x:0, y:0, dx:0, dy:0 });
+const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
 
-const Hh=new Float32Array(NP), Ss=new Float32Array(NP), Vv=new Float32Array(NP);
-const head=new Uint8Array(NP);
-const lab={ L:new Int32Array(NP), R:new Int32Array(NP) };
-const stack=new Int32Array(NP);
-const chosen={ L:0, R:0 };
-
-function grabSmall(){
-  sctx.save(); sctx.scale(-1,1); sctx.translate(-SW,0);
-  sctx.drawImage(video,0,0,SW,SH);
-  sctx.restore();
-  return sctx.getImageData(0,0,SW,SH);
+// 조이콘이 연결돼 있는데 양손이 다 갖춰지지 않았으면 할 말, 아니면 ''
+function missing(){
+  if(!S.connected || (hands.L && hands.R)) return '';
+  if(!hands.L && !hands.R) return "'조이콘 연결'을 눌러 두 개를 모두 골라 주세요.";
+  return `${hands.L?'오른손':'왼손'} 조이콘이 없어요. '조이콘 연결'을 눌러 골라 주세요.`;
 }
-function toHSV(img){
-  const d=img.data;
-  for(let p=0,i=0; p<NP; p++,i+=4){
-    const r=d[i]/255, g=d[i+1]/255, b=d[i+2]/255;
-    const mx=Math.max(r,g,b), mn=Math.min(r,g,b), df=mx-mn;
-    let h=0;
-    if(df){
-      if(mx===r) h=((g-b)/df)%6;
-      else if(mx===g) h=(b-r)/df+2;
-      else h=(r-g)/df+4;
-      h*=60; if(h<0) h+=360;
+let consKey='';
+function showCons(force){
+  for(const h of ['L','R']) $('con'+h).querySelector('.st').style.transform = hands[h] ? `rotate(${(-hands[h].a).toFixed(1)}deg)` : '';
+  const key=!!hands.L+'|'+!!hands.R+'|'+S.connected;
+  if(key===consKey && !force) return;
+  consKey=key;
+  for(const h of ['L','R']){ $('con'+h).classList.toggle('on',!!hands[h]); $('con'+h).querySelector('small').textContent = hands[h]?'연결됨':'연결 안 됨'; }
+  $('conBtn').hidden = !!(hands.L && hands.R) || !Hub.inHub;
+  const st=$('status'), miss=missing(); st.className = miss?'status warn':'status';
+  st.textContent = miss || (S.connected ? '준비 완료. A를 누르면 시작합니다.' : '조이콘 없이 해보기: 왼손 W A S D, 오른손 방향키, 시작은 스페이스');
+}
+
+/* 휘두르기 하나 = 빨라졌다가 느려지는 움직임 하나. 가장 빠른 순간을 벤 순간으로 봄 */
+function feedSwing(h,m,now){
+  const s=swings[h], x=-m.va, y=-m.vb, v=Math.hypot(x,y), dt=Math.min(0.05,(now-s.last)/1000); s.last=now;   // 화면 기준: 오른쪽 +, 아래 +
+  if(s.on){
+    s.x+=x*dt; s.y+=y*dt;
+    if(v>s.peak){ s.peak=v; s.at=now; }
+    if(!s.fired && (v<s.peak*0.9 || now-s.t0>110)){
+      const d=Math.hypot(s.x,s.y); s.fired=true;
+      if(d>4){ s.dx=s.x/d; s.dy=s.y/d; onSwing(h,{x:s.dx,y:s.dy},s.at,now); }
     }
-    Hh[p]=h; Ss[p]= mx ? df/mx : 0; Vv[p]=mx;
+    if(v<S.sens*0.6 || (s.fired && x*s.dx+y*s.dy<v*0.2)) s.on=false;       // 멈췄거나 방향을 바꿈
   }
+  if(!s.on && v>S.sens) Object.assign(s,{ on:true, fired:false, t0:now, at:now, peak:v, x:x*dt, y:y*dt, dx:0, dy:0 });
 }
-const hueDist=(a,b)=>{ const d=Math.abs(a-b)%360; return d>180?360-d:d; };
-const isSkinHue = h => (h < 45 || h > 335);
-function hsv2hex(h,s){
-  s=Math.max(0.75,s);
-  const v=1,c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;
-  let r,g,b;
-  if(h<60)[r,g,b]=[c,x,0]; else if(h<120)[r,g,b]=[x,c,0];
-  else if(h<180)[r,g,b]=[0,c,x]; else if(h<240)[r,g,b]=[0,x,c];
-  else if(h<300)[r,g,b]=[x,0,c]; else [r,g,b]=[c,0,x];
-  const f=n=>Math.round((n+m)*255).toString(16).padStart(2,'0');
-  return '#'+f(r)+f(g)+f(b);
+function keySwing(h,name){
+  const now=performance.now(), d=DIRS[name];
+  keyAnim[h]={ d, t0:now }; onSwing(h,d,now,now);
 }
-
-function buildHead(lm){
-  head.fill(0);
-  if(!lm || !lm[0]) return;
-  const nx=(1-lm[0].x)*SW, ny=lm[0].y*SH;
-  let r=9;
-  if(lm[7] && lm[8]){
-    const dx=(lm[7].x-lm[8].x)*SW, dy=(lm[7].y-lm[8].y)*SH;
-    r = Math.max(8, Math.hypot(dx,dy)*1.45);
-  }
-  const r2=r*r;
-  for(let y=Math.max(0,(ny-r)|0); y<Math.min(SH,(ny+r*1.2)|0+1); y++)
-    for(let x=Math.max(0,(nx-r)|0); x<Math.min(SW,(nx+r)|0+1); x++){
-      const dx=x-nx, dy=(y-ny)/1.2;
-      if(dx*dx+dy*dy<r2) head[y*SW+x]=1;
-    }
+function onSwing(h,dir,at,now){
+  if(S.screen==='play') judge(h,dir,songTime()-(now-at)/1000);
+  else if(S.screen==='tut') S.tut.hits.push({ h, dir });
 }
-
-function findBlobs(target, L){
-  L.fill(0);
-  if(!target) return [];
-  const satFloor = Math.max(S.satMin, target.s*0.55);
-  const blobs=[]; let cur=0;
-  const ok = p => !head[p] && Ss[p]>=satFloor && Vv[p]>=0.20 && hueDist(Hh[p], target.h)<=S.hueTol;
-
-  for(let p0=0; p0<NP; p0++){
-    if(L[p0] || !ok(p0)) continue;
-    cur++;
-    let sp=0; stack[sp++]=p0; L[p0]=cur;
-    let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
-    while(sp>0){
-      const q=stack[--sp], x=q%SW, y=(q/SW)|0;
-      n++; sx+=x; sy+=y; sxx+=x*x; syy+=y*y; sxy+=x*y;
-      for(let dy=-1;dy<=1;dy++){
-        const ny=y+dy; if(ny<0||ny>=SH) continue;
-        for(let dx=-1;dx<=1;dx++){
-          if(!dx&&!dy) continue;
-          const nx=x+dx; if(nx<0||nx>=SW) continue;
-          const r=ny*SW+nx;
-          if(!L[r] && ok(r)){ L[r]=cur; stack[sp++]=r; }
-        }
-      }
-    }
-    if(n < S.minPix) continue;
-    const mx=sx/n, my=sy/n;
-    const cxx=sxx/n-mx*mx, cyy=syy/n-my*my, cxy=sxy/n-mx*my;
-    const tmp=Math.sqrt(4*cxy*cxy+(cxx-cyy)*(cxx-cyy));
-    const l1=(cxx+cyy+tmp)/2, l2=Math.max(1e-6,(cxx+cyy-tmp)/2);
-    let ex=cxy, ey=l1-cxx;
-    if(Math.abs(ex)<1e-6 && Math.abs(ey)<1e-6){ ex=1; ey=0; }
-    const m=Math.hypot(ex,ey); ex/=m; ey/=m;
-    blobs.push({ id:cur, n, mx, my, ex, ey, elong:l1/l2, axis:Math.sqrt(l1) });
+// 그 손의 큐브 가운데 벤 순간과 가장 가까운 것 하나
+function judge(h,dir,t){
+  let best=null;
+  for(const n of S.notes){
+    const dt=n.t-t; if(dt>W_GOOD) break;
+    if(n.judged || n.hand!==h || dt<-W_GOOD) continue;
+    if(n.bomb ? Math.abs(dt)>0.13 : !dirOk(n,dir)) continue;
+    if(!best || Math.abs(dt)<Math.abs(best.dt)) best={ n, dt };
   }
-  return blobs;
+  if(!best) return;
+  const { n, dt }=best;
+  // 화살표가 없는 큐브 바로 앞에서 올려 든 것은 베려고 팔을 드는 동작일 수 있으니, 이어서 내려치는지 조금 기다림
+  if(!n.bomb && !n.dir && dt>W_PERFECT && dir.y<-0.6){ n.early={ h, dt, dir }; return; }
+  hit(n,h,dt,dir);
 }
-function pickBlob(blobs, prev){
-  let best=null, bs=-1;
-  for(const b of blobs){
-    const area=Math.sqrt(b.n), shape=1+Math.min(b.elong,8)*0.35;
-    let near=1;
-    if(prev && prev.found){
-      const d=Math.hypot(b.mx-prev.sx, b.my-prev.sy);
-      near = 0.45 + 1.15/(1 + d/(SW*0.20));
-    }
-    const sc=area*shape*near;
-    if(sc>bs){ bs=sc; best=b; }
+function hit(n,h,dt,dir){
+  const W=canvas.width, H=canvas.height, R=W*S.rad, p=project(COLX[n.col],ROWY[n.row],n.t-songTime(),W,H);
+  n.judged=n.dead=true;
+  if(n.bomb){
+    S.combo=0; S.score=Math.max(0,S.score-150);
+    S.fx.push({ x:p.x, y:p.y, r:R*0.6, life:1, color:'#FF3B30', perfect:true }); sfx('bomb'); return;
   }
-  if(!best) return { found:false };
-  return { found:true, id:best.id, sx:Math.round(best.mx), sy:Math.round(best.my),
-           n:best.n, ex:best.ex, ey:best.ey, elong:best.elong, axis:best.axis };
+  const perfect=Math.abs(dt)<=W_PERFECT;
+  S.combo++; S.maxCombo=Math.max(S.maxCombo,S.combo);
+  S.score+=Math.round((perfect?300:120)*(1+Math.min(S.combo,50)/50));
+  perfect ? S.perfect++ : S.good++;
+  cutFx(h,p,R,dir,perfect);
 }
-function samplePatch(cx,cy){
-  let vx=0,vy=0,ss=0,sv=0,n=0;
-  for(let dy=-3;dy<=3;dy++) for(let dx=-3;dx<=3;dx++){
-    const x=cx+dx, y=cy+dy;
-    if(x<0||y<0||x>=SW||y>=SH) continue;
-    const p=y*SW+x;
-    vx+=Math.cos(Hh[p]*Math.PI/180); vy+=Math.sin(Hh[p]*Math.PI/180);
-    ss+=Ss[p]; sv+=Vv[p]; n++;
-  }
-  let h=Math.atan2(vy/n,vx/n)*180/Math.PI; if(h<0) h+=360;
-  return { h, s:ss/n, v:sv/n };
-}
-function drawMask(W,H){
-  const out=mctx.createImageData(SW,SH), o=out.data;
-  for(const h of ['L','R']){
-    const L=lab[h], id=chosen[h];
-    const c = h==='L' ? [0,229,255] : [255,45,149];
-    for(let p=0;p<NP;p++){
-      if(!L[p]) continue;
-      const i=p*4;
-      if(L[p]===id){ o[i]=c[0]; o[i+1]=c[1]; o[i+2]=c[2]; o[i+3]=190; }
-      else { o[i]=120; o[i+1]=126; o[i+2]=136; o[i+3]=110; }
-    }
-  }
-  for(let p=0;p<NP;p++){
-    if(head[p] && !o[p*4+3]){ const i=p*4; o[i]=255; o[i+1]=59; o[i+2]=48; o[i+3]=55; }
-  }
-  mctx.putImageData(out,0,0);
-  ctx.save(); ctx.imageSmoothingEnabled=false; ctx.globalAlpha=0.8;
-  ctx.drawImage(maskCv,0,0,W,H); ctx.restore();
-}
-
-/* =========================================================
-   카메라 + 모델
-   ========================================================= */
-async function initVision(){
-  const st=$('status');
-  try{
-    st.textContent='카메라 권한을 허용해 주세요.';
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio:false });
-    video.srcObject=stream; await video.play();
-
-    st.textContent='모델을 내려받는 중…';
-    const fs = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-    S.landmarker = await PoseLandmarker.createFromOptions(fs, {
-      baseOptions:{ modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate:"GPU" },
-      runningMode:"VIDEO", numPoses:1 });
-
-    try{ db = await openDB(); await refreshSongs(); }
-    catch(e){ console.warn('보관함을 열 수 없습니다', e); }
-
-    restoreSetup();
-    updateModeUI();
-    requestAnimationFrame(loop);
-    Hub.ready();
-  }catch(e){
-    console.error(e);
-    st.className='status err';
-    st.textContent='카메라/모델 로드 실패: '+e.message+' — http://localhost 로 열었는지 확인하세요.';
-    Hub.ready();
-  }
+const dirOk=(n,d)=>!S.dirCheck || !n.dir || d.x*DIRS[n.dir].x+d.y*DIRS[n.dir].y>=DIR_OK;
+function cutFx(h,p,R,dir,perfect){
+  spawnShards(p,R,S.colors[h],dir);
+  S.fx.push({ x:p.x, y:p.y, r:R*0.5, life:1, color:S.colors[h], perfect, dir });
+  pull[h]={ p, dir, life:1 }; sfx('cut');
 }
 
 /* =========================================================
@@ -723,23 +530,27 @@ const COLX=[-1,-0.34,0.34,1], ROWY=[-1,0,0.95];
 const DIRS={ up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
 const LEADIN = 1.6;   // 곡 시작 후 이 시간 안의 노트는 버린다 (숨 돌릴 틈)
 
+const flip=d=>({ up:'down', down:'up', left:'right', right:'left' }[d]);
+// 왼손 큐브는 왼쪽, 오른손 큐브는 오른쪽. 같은 손이 휘두르고 되돌아올 틈을 둠
 function buildNotes(times){
-  const notes=[]; let prev='R', lastBy={L:-9,R:-9};
-  const keys=['up','down','left','right'];
+  const notes=[], keys=['up','down','left','right'], last={ L:{t:-9}, R:{t:-9} };
+  const minGap=S.diff.gap<0.25?0.30:0.40, other=h=>h==='L'?'R':'L', pick=n=>(Math.random()*n)|0;
+  let prev='R', rest=null;
   for(const t of times){
     if(t < S.segStart + LEADIN) continue;
-    if(S.diff.bomb && Math.random()<S.diff.bomb && t-Math.max(lastBy.L,lastBy.R)>0.4){
-      notes.push({ t, bomb:true, col:(Math.random()*4)|0, row:(Math.random()*3)|0, dead:false, judged:false });
-      continue;
+    if(S.diff.bomb && !rest && Math.random()<S.diff.bomb) rest=other(prev);
+    if(rest && t-last[rest].t>0.7){                     // 폭탄이 올 손은 앞뒤로 쉬어서, 되돌리는 팔에 터지지 않게 함
+      notes.push({ t, hand:rest, bomb:true, col:(rest==='L'?0:2)+pick(2), row:pick(3), dead:false, judged:false });
+      last[rest]={ t:t+0.25 }; rest=null; continue;
     }
-    let hand = Math.random()<0.78 ? (prev==='L'?'R':'L') : prev;
-    if(t-lastBy[hand]<0.16) hand = hand==='L'?'R':'L';
-    if(t-lastBy[hand]<0.10) continue;
-    const col = hand==='L' ? (Math.random()*3)|0 : 1+((Math.random()*3)|0);
-    const row = (Math.random()*3)|0;
-    const dir = Math.random()<S.diff.dir ? keys[(Math.random()*4)|0] : null;
-    notes.push({ t, hand, col, row, dir, bomb:false, dead:false, judged:false });
-    prev=hand; lastBy[hand]=t;
+    let hand = Math.random()<0.78 ? other(prev) : prev;
+    if(hand===rest || (!rest && t-last[hand].t<minGap)) hand=other(hand);
+    const gap=t-last[hand].t;
+    if(gap<minGap) continue;
+    let dir = Math.random()<S.diff.dir ? keys[pick(4)] : null;
+    if(dir && gap<0.8 && last[hand].dir) dir=flip(last[hand].dir);      // 바로 이어지면 방금 벤 반대쪽으로
+    notes.push({ t, hand, col:(hand==='L'?0:2)+pick(2), row:pick(3), dir, bomb:false, dead:false, judged:false });
+    prev=hand; last[hand]={ t, dir };
   }
   return notes;
 }
@@ -749,10 +560,9 @@ function buildNotes(times){
    ========================================================= */
 async function prepareGame(){ mine=null;
   const btn=$('startBtn'), st=$('status');
-  if(S.mode==='color' && (!S.target.L || !S.target.R)){
-    st.className='status err'; st.textContent='도구 색을 먼저 잡아주세요.';
-    return;
-  }
+  const miss=missing();
+  if(miss){ st.className='status err'; st.textContent=miss; return; }
+  S.kbd=!S.connected; Hub.centerHands();
   btn.disabled=true; st.className='status'; st.textContent='비트를 분석하는 중…';
 
   const a=getCtx();
@@ -791,10 +601,10 @@ async function prepareGame(){ mine=null;
     st.className='status err'; st.textContent='노트를 만들지 못했습니다. 다른 구간이나 난이도를 시도해 보세요.';
     btn.disabled=false; return;
   }
-  Object.assign(S,{ score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0, fx:[], shards:[] });
+  Object.assign(S,{ score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0, fx:[], shards:[], pulse:0 });
 
   $('menu').classList.add('hidden');
-  S.ready = { okSince:0, countStart:0, since:performance.now(), lastBeep:-1 };
+  S.ready = { countStart:0, lastBeep:-1 };
   S.screen = 'ready';
   btn.disabled = false;
 }
@@ -836,149 +646,45 @@ function endGame(){
 function backToMenu(){
   S.screen='menu'; needTut=true;                     // 다음 사람은 연습부터
   $('result').classList.add('hidden'); $('menu').classList.remove('hidden');
-  $('status').className='status'; $('status').textContent='준비 완료. 다음 사람 들어오세요.';
-  renderRank();
+  showCons(true); renderRank();
 }
 function abortToMenu(){
   try{ S.source && S.source.stop(); }catch(e){}
   S.screen='menu'; S.tut=null; JoyGuide.hide();
   $('hudScore').style.display='none'; $('hudAcc').style.display='none';
-  $('tuneTab').style.display='none';
-  $('menu').classList.remove('hidden');
+  $('tuneTab').style.display='none'; $('warn').classList.remove('on');
+  $('menu').classList.remove('hidden'); showCons(true);
 }
 
 /* =========================================================
    루프
    ========================================================= */
-let poseTick=0, lastVideoTime=-1, lastLm=null;
-const prevPt={L:null,R:null}, trailPts={L:[],R:[]};
-
 function loop(now){
   requestAnimationFrame(loop);
   const W=canvas.width, H=canvas.height;
+  drawStage(W,H,now);
+  if(S.screen==='menu'){ showCons(); return; }
+  if(S.screen==='result') return;
 
-  ctx.save(); ctx.scale(-1,1); ctx.translate(-W,0);
-  if(video.readyState>=2) ctx.drawImage(video,0,0,W,H);
-  ctx.restore();
-  const dim = (S.screen==='cal'||S.screen==='autocal') ? 0.20 : 0.62;
-  ctx.fillStyle=`rgba(7,8,13,${dim})`; ctx.fillRect(0,0,W,H);
+  moveBlades(W,H,now);
+  drawTrails();
+  if(S.screen==='ready') stepReady(now,W,H);
+  else if(S.screen==='tut') stepTut(now,W,H);
+  else if(S.screen==='play') updatePlay(W,H);
 
-  const ready = video.readyState>=2;
-  const colorActive = (S.mode==='color' && S.screen!=='menu') || S.screen==='cal' || S.screen==='autocal';
-  const needPose = S.mode==='pose' || S.screen==='autocal' || (S.useHeadMask && colorActive);
-  let pts=null, axes=null;
-
-  // --- 포즈 (자동보정은 매 프레임, 그 외엔 4프레임에 한 번) ---
-  if(ready && needPose && S.landmarker){
-    const every = (S.screen==='autocal' || S.mode==='pose') ? 1 : 4;
-    if((poseTick++ % every)===0 && video.currentTime !== lastVideoTime){
-      lastVideoTime = video.currentTime;
-      const res = S.landmarker.detectForVideo(video, now);
-      lastLm = (res.landmarks && res.landmarks.length) ? res.landmarks[0] : null;
-    }
-  }
-
-  // --- 색 추적 ---
-  if(ready && colorActive){
-    toHSV(grabSmall());
-    if(S.useHeadMask) buildHead(lastLm); else head.fill(0);
-
-    pts={}; axes={};
-    for(const h of ['L','R']){
-      const t = pickBlob(findBlobs(S.target[h], lab[h]), S.track[h]);
-      S.track[h]=t; chosen[h]= t.found ? t.id : 0;
-      if(!t.found) continue;
-      S.lastSeen=now;
-      pts[h]={ x:t.sx/SW*W, y:t.sy/SH*H };
-      if(t.elong>2.0) axes[h]={ x:t.ex*(W/SW), y:t.ey*(H/SH),
-        len: Math.min(H*0.34, Math.max(H*0.13, t.axis*2.6*(H/SH))) };
-    }
-    if(S.showMask && S.screen==='play') drawMask(W,H);
-  }
-  else if(ready && S.mode==='pose' && lastLm && S.screen!=='menu'){
-    pts={};
-    if((lastLm[15].visibility??1)>0.4) pts.L={ x:(1-lastLm[15].x)*W, y:lastLm[15].y*H };
-    if((lastLm[16].visibility??1)>0.4) pts.R={ x:(1-lastLm[16].x)*W, y:lastLm[16].y*H };
-    if(pts.L||pts.R) S.lastSeen=now;
-  }
-
-  // --- 속도 / 스윙 / 칼날 ---
-  if(pts){
-    for(const h of ['L','R']){
-      const p=pts[h];
-      if(!p){ prevPt[h]=null; S.vel[h]*=0.6; S.blade[h]=null; trailPts[h].length=0; continue; }
-      const pv=prevPt[h];
-      if(pv){
-        const dt=Math.max(0.008,(now-pv.t)/1000);
-        S.vel[h]=Math.max(Math.hypot(p.x-pv.x,p.y-pv.y)/dt, S.vel[h]*0.6);
-      }
-      prevPt[h]={ x:p.x, y:p.y, t:now };
-      trailPts[h].push({x:p.x,y:p.y});
-      if(trailPts[h].length>6) trailPts[h].shift();
-      const tp=trailPts[h];
-      if(tp.length>=3){
-        const dx=tp[tp.length-1].x-tp[0].x, dy=tp[tp.length-1].y-tp[0].y, m=Math.hypot(dx,dy);
-        if(m>4) S.swing[h]={ x:dx/m, y:dy/m };
-      }
-      let vx,vy,len;
-      const ax=axes && axes[h];
-      if(ax){ vx=ax.x; vy=ax.y; len=ax.len; }
-      else { vx=S.swing[h].x||0; vy=S.swing[h].y||-1; len=H*0.17; }
-      const m=Math.hypot(vx,vy)||1; vx/=m; vy/=m;
-      const pb=S.bvec[h];
-      if(pb && (vx*pb.x+vy*pb.y)<0){ vx=-vx; vy=-vy; }
-      const sm = pb ? { x:pb.x*0.7+vx*0.3, y:pb.y*0.7+vy*0.3 } : { x:vx, y:vy };
-      const sn=Math.hypot(sm.x,sm.y)||1;
-      S.bvec[h]={ x:sm.x/sn, y:sm.y/sn };
-      S.blade[h]={ x:p.x, y:p.y, dx:S.bvec[h].x, dy:S.bvec[h].y, len };
-    }
-  }
-
-  if(S.screen==='autocal') stepAutoCal(now, W, H);
-  if(S.screen==='cal')     drawMask(W,H), updateCalHint();
-  if(S.screen==='ready'){ drawTunnel(W,H); stepReady(now, W, H); }
-  if(S.screen==='tut'){ drawTunnel(W,H); stepTut(now, W, H); }
-  if(S.screen==='play' || S.screen==='tut'){
-    $('warn').textContent = S.mode==='color'
-      ? '도구가 안 보여요. 카메라 쪽으로 들어 올리세요.'
-      : '몸이 화면에 안 잡혀요. 2~3걸음 뒤로 물러나세요.';
-    $('warn').classList.toggle('on', now - S.lastSeen > 700);
-  }else $('warn').classList.remove('on');
-  if(S.screen==='play'){ drawTunnel(W,H); updatePlay(W,H); }
-
+  const lost = S.kbd ? '' : !hands.L && hands.R ? '왼손' : !hands.R && hands.L ? '오른손' : '';
+  $('warn').textContent = lost && `${lost} 조이콘이 끊겼어요. 아무 버튼이나 눌러 깨워 주세요`;
+  $('warn').classList.toggle('on', !!lost);
   drawShards(); drawBlades(); drawFx();
 }
 
-/* ---------- 준비 화면 ---------- */
-function toolsUp(){
-  return S.mode==='color'
-    ? (S.track.L.found && S.track.R.found)
-    : !!(S.blade.L || S.blade.R);
-}
-function stepReady(now, W, H){
-  const r = S.ready;
-
-  if(!r.countStart){
-    if(toolsUp()){
-      if(!r.okSince) r.okSince = now;
-      if(now - r.okSince > 600){
-        if(needTut){ startTut(now); return; }
-        r.countStart = now; sfx('tick'); r.lastBeep = 3;
-      }
-    }else r.okSince = 0;
-
-    const waited = (now - r.since)/1000;
-    bigText(W, H,
-      toolsUp() ? '준비 완료' : (S.mode==='color' ? '도구를 들어 주세요' : '카메라 앞에 서 주세요'),
-      toolsUp() ? '#E8ECF2' : '#697487',
-      waited > 12 ? 'Esc 를 눌러 취소하고 보정을 다시 하세요' :
-        (S.mode==='color' ? '양손 도구가 모두 보이면 카운트다운이 시작됩니다' : '')
-    );
-    return;
-  }
-
+/* ---------- 연습 → 3, 2, 1 ---------- */
+function stepReady(now,W,H){
+  const r=S.ready;
+  if(needTut){ startTut(now); return; }
+  if(!r.countStart){ r.countStart=now; r.lastBeep=3; sfx('tick'); }
   const left = 3 - Math.floor((now - r.countStart)/1000);
-  if(left <= 0){ sfx('go'); beginAudio(); return; }
+  if(left <= 0){ sfx('go'); Hub.centerHands(); beginAudio(); return; }
   if(left !== r.lastBeep){ sfx('tick'); r.lastBeep = left; }
 
   const frac = ((now - r.countStart)/1000) % 1;
@@ -991,237 +697,67 @@ function stepReady(now, W, H){
   ctx.fillText(String(left), W/2, H*0.5);
   ctx.restore();
 }
-function bigText(W,H,title,color,sub){
-  ctx.save();
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.font = `700 ${Math.round(H*0.075)}px 'Chakra Petch','Pretendard',sans-serif`;
-  ctx.fillStyle=color; ctx.fillText(title, W/2, H*0.46);
-  if(sub){
-    ctx.font = `400 ${Math.round(H*0.026)}px 'Pretendard',sans-serif`;
-    ctx.fillStyle='#697487'; ctx.fillText(sub, W/2, H*0.56);
-  }
-  ctx.restore();
-}
-
-/* =========================================================
-   자동 보정
-   ========================================================= */
-function openAuto(){
-  S.screen='autocal';
-  S.target={L:null,R:null}; S.track={L:{found:false},R:{found:false}};
-  S.blade={L:null,R:null}; S.bvec={L:null,R:null};
-  S.ac = { phase:'wait', since:performance.now(), maxVel:0,
-           hist:{ L:new Float64Array(36), R:new Float64Array(36) },
-           sat:{ L:new Float64Array(36), R:new Float64Array(36) } };
-  $('menu').classList.add('hidden');
-  $('auto').classList.add('on');
-  $('acDone').disabled = true;
-  acSay('양손에 도구를 들고, 카메라에서 2~3m 떨어져 서세요.',
-        '파랑·초록·보라 계열 도구를 쓰세요. 빨강·주황·분홍은 피부색과 겹쳐 자동 보정이 실패합니다.');
-}
-function closeAuto(){
-  S.screen='menu';
-  $('auto').classList.remove('on');
-  $('menu').classList.remove('hidden');
-  updateModeUI();
-}
-function acSay(a, b, bad){
-  $('acSay').textContent = a;
-  $('acSub').textContent = b || '';
-  $('acSub').className = bad ? 'sub bad' : 'sub';
-}
-const acMeter = f => { $('acMeter').style.width = Math.max(0,Math.min(100,f*100))+'%'; };
-
-/** 손목 주변에서 채도 높은 색의 히스토그램을 쌓는다 (피부 색상대는 제외) */
-function acSample(lm){
-  for(const h of ['L','R']){
-    const wi = h==='L'?15:16, ei = h==='L'?13:14;
-    const w=lm[wi], e=lm[ei];
-    if(!w || (w.visibility??1) < 0.5) continue;
-    const wx=(1-w.x)*SW, wy=w.y*SH;
-    const pts=[[wx,wy]];
-    if(e){
-      const ex=(1-e.x)*SW, ey=e.y*SH;
-      const dx=wx-ex, dy=wy-ey, m=Math.hypot(dx,dy)||1;
-      pts.push([wx+dx/m*9, wy+dy/m*9]);   // 손 너머(도구 쪽)도 함께
-    }
-    const R=11, R2=R*R;
-    for(const [cx,cy] of pts){
-      for(let y=Math.max(0,(cy-R)|0); y<Math.min(SH,(cy+R)|0+1); y++)
-        for(let x=Math.max(0,(cx-R)|0); x<Math.min(SW,(cx+R)|0+1); x++){
-          const dx=x-cx, dy=y-cy;
-          if(dx*dx+dy*dy > R2) continue;
-          const p=y*SW+x;
-          if(head[p]) continue;
-          const s=Ss[p], v=Vv[p], hu=Hh[p];
-          if(s < 0.35 || v < 0.25) continue;
-          if(isSkinHue(hu)) continue;                 // 피부색 대역은 후보에서 제외
-          const b=Math.floor(hu/10) % 36;
-          const wgt = s*s*s * v;                      // 채도가 높을수록 강하게
-          S.ac.hist[h][b] += wgt;
-          S.ac.sat[h][b]  += s*wgt;
-        }
-    }
-  }
-}
-function acResolve(h){
-  const hist=S.ac.hist[h], sat=S.ac.sat[h];
-  let bi=-1, bv=0;
-  for(let i=0;i<36;i++) if(hist[i]>bv){ bv=hist[i]; bi=i; }
-  if(bi<0 || bv < 1) return null;
-  // 피크 주변 ±2빈으로 원형 가중 평균
-  let vx=0, vy=0, sw=0, ss=0;
-  for(let d=-2; d<=2; d++){
-    const i=(bi+d+36)%36, w=hist[i];
-    if(!w) continue;
-    const hu=i*10+5;
-    vx+=Math.cos(hu*Math.PI/180)*w; vy+=Math.sin(hu*Math.PI/180)*w;
-    ss+=sat[i]; sw+=w;
-  }
-  let hu=Math.atan2(vy,vx)*180/Math.PI; if(hu<0) hu+=360;
-  return { h:hu, s: sw ? ss/sw : 0.6, v:0.7, weight:bv };
-}
-
-function stepAutoCal(now, W, H){
-  const ac = S.ac;
-  const el = (now - ac.since)/1000;
-
-  if(ac.phase==='wait'){
-    const ok = lastLm && (lastLm[15].visibility??0) > 0.5 && (lastLm[16].visibility??0) > 0.5;
-    acMeter(ok ? Math.min(1, el/1.0) : 0);
-    if(!ok){ ac.since = now; bigText(W,H,'양손을 들어 주세요','#697487','두 손목이 화면에 모두 보여야 합니다'); return; }
-    bigText(W,H,'그대로 유지','#E8ECF2','도구 색을 읽는 중입니다');
-    if(el > 0.8){ ac.phase='sample'; ac.since=now; }
-    return;
-  }
-
-  if(ac.phase==='sample'){
-    if(lastLm) acSample(lastLm);
-    acMeter(Math.min(1, el/1.4));
-    bigText(W,H,'도구 색 읽는 중','#E8ECF2', Math.round(Math.min(100, el/1.4*100))+'%');
-    acSay('그대로 들고 계세요.', '손목 주변에서 가장 선명한 색을 찾고 있습니다.');
-    if(el > 1.4){
-      const L=acResolve('L'), R=acResolve('R');
-      if(!L || !R){
-        ac.phase='fail';
-        acSay('도구 색을 찾지 못했습니다.',
-          '도구가 너무 어둡거나 흐릴 수 있습니다. 형광색 막대·장갑을 쓰거나 조명을 밝히고 다시 시도하세요. 빨강·주황·분홍 계열은 자동 보정 대상에서 제외됩니다.', true);
-        return;
-      }
-      if(hueDist(L.h, R.h) < 40){
-        ac.phase='fail';
-        acSay('양손 도구의 색이 너무 비슷합니다.',
-          '확실히 다른 색으로 바꿔주세요. 파랑 + 초록, 청록 + 보라 같은 조합이 좋습니다.', true);
-        return;
-      }
-      S.target.L=L; S.target.R=R;
-      S.colors.L=hsv2hex(L.h,L.s); S.colors.R=hsv2hex(R.h,R.s);
-      S.satMin = Math.min(0.8, Math.max(0.35, Math.min(L.s,R.s)*0.6));
-      $('satMin').value=S.satMin.toFixed(2); $('satLbl').textContent=S.satMin.toFixed(2);
-      ac.phase='swing'; ac.since=now; ac.maxVel=0;
-      acSay('이제 두 팔을 크게 두세 번 휘두르세요.', '스윙 속도를 재서 감도를 자동으로 맞춥니다.');
-    }
-    return;
-  }
-
-  if(ac.phase==='swing'){
-    ac.maxVel = Math.max(ac.maxVel, S.vel.L, S.vel.R);
-    acMeter(Math.min(1, el/3.5));
-    bigText(W,H,'크게 휘두르세요','#E8ECF2','속도 '+Math.round(ac.maxVel));
-    if(el > 3.5){
-      if(ac.maxVel > 200){
-        S.sens = Math.min(1.0, Math.max(0.2, (ac.maxVel*0.35)/canvas.width));
-      }
-      $('sens').value=S.sens.toFixed(2); $('sensLbl').textContent=S.sens.toFixed(2);
-      ac.phase='done'; acMeter(1);
-      $('acDone').disabled=false;
-      acSay('보정 완료.', `채도 하한 ${S.satMin.toFixed(2)} · 스윙 감도 ${S.sens.toFixed(2)} 로 맞췄습니다. 도구를 휘둘러 칼날이 잘 따라오는지 확인하고 완료를 누르세요.`);
-    }
-    return;
-  }
-
-  if(ac.phase==='done'){
-    drawMask(W,H);
-    const n = (S.track.L.found?1:0) + (S.track.R.found?1:0);
-    $('acHint').textContent = n===2 ? '양손 추적 중' : n===1 ? '한쪽만 잡힙니다' : '도구가 안 잡힙니다';
-  }
-  if(ac.phase==='fail'){ acMeter(0); }
-}
-
 /* =========================================================
    원근 · 판정 · 그리기
    ========================================================= */
 const APPROACH=1.5, ZMAX=6, FOCAL=1.45;
-const W_GOOD=0.16, W_PERFECT=0.07, W_MISS=0.20;
+const W_GOOD=0.18, W_PERFECT=0.08, W_MISS=0.30, DIR_OK=0.6;      // DIR_OK: 화살표에서 53도까지 봐줌
 
 function project(gx,gy,dt,W,H){
   const z=Math.max(0,dt/APPROACH)*ZMAX, s=FOCAL/(z+FOCAL);
   return { x: W*0.5+gx*(W*0.32)*s, y: H*0.52+gy*(H*0.22)*s, s };
 }
-function drawTunnel(W,H){
+/* ---------- 배경: 박자마다 밝아지는 통로 ---------- */
+function drawStage(W,H,now){
+  const g=ctx.createRadialGradient(W/2,H*0.5,0,W/2,H*0.5,W*0.62), k=S.pulse*=0.9;
+  g.addColorStop(0,`rgb(${34+k*40|0},${30+k*26|0},${70+k*60|0})`); g.addColorStop(0.35,'#10132A'); g.addColorStop(1,'#06070C');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  if(S.screen==='menu' || S.screen==='result') return;
+  const X=1.75, Y=1.9, t=S.screen==='play' ? songTime() : now/1000, near=-0.35, far=APPROACH*2.2, step=0.48;
+  const at=(x,y,d)=>{ const z=Math.max(-0.9,d/APPROACH*ZMAX), s=FOCAL/(z+FOCAL); return [W*0.5+x*W*0.32*s, H*0.52+y*H*0.22*s, s]; };
+  const line=(a,b)=>{ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); };
   ctx.save();
-  ctx.strokeStyle='rgba(232,236,242,.07)'; ctx.lineWidth=1;
-  for(let i=0;i<4;i++){
-    const gx=COLX[i];
-    const a=project(gx,-1.35,0,W,H), b=project(gx,-1.35,APPROACH,W,H);
-    const c=project(gx, 1.35,0,W,H), d=project(gx, 1.35,APPROACH,W,H);
-    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.stroke();
+  ctx.strokeStyle='rgba(150,165,230,.16)'; ctx.lineWidth=2;
+  for(const x of [-X,-0.68,0,0.68,X]) line(at(x,Y,near),at(x,Y,far));
+  for(const x of [-X,X]) line(at(x,-Y,near),at(x,-Y,far));
+  for(let d=far-(t%step); d>near; d-=step){                                // 다가오는 문틀. 왼쪽은 왼손 색, 오른쪽은 오른손 색
+    const a=at(-X,Y,d), b=at(-X,-Y,d), c=at(X,-Y,d), e=at(X,Y,d), f=Math.min(1,a[2]*1.3)*(0.28+0.5*k);
+    ctx.lineWidth=Math.max(1,7*a[2]); ctx.globalAlpha=f;
+    ctx.strokeStyle=S.colors.L; line(a,b); ctx.strokeStyle=S.colors.R; line(c,e);
+    ctx.globalAlpha=f*0.35; ctx.strokeStyle='#96A5E6'; ctx.lineWidth=Math.max(1,3*a[2]); line(a,e); line(b,c);
   }
-  const tl=project(-1.28,-1.35,0,W,H), br=project(1.28,1.35,0,W,H);
-  ctx.strokeStyle='rgba(232,236,242,.16)';
-  ctx.strokeRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);
   ctx.restore();
 }
-function distToSeg(px,py,x1,y1,x2,y2){
-  const dx=x2-x1, dy=y2-y1, L2=dx*dx+dy*dy;
-  if(!L2) return Math.hypot(px-x1,py-y1);
-  let t=((px-x1)*dx+(py-y1)*dy)/L2; t=Math.max(0,Math.min(1,t));
-  return Math.hypot(px-(x1+t*dx), py-(y1+t*dy));
-}
-// 이 손의 칼날이 큐브를 베었는지: 'ok' | 'dir'(방향 틀림) | null
-function cutBy(hand,n,p,R,thr){
-  const b=S.blade[hand];
-  if(!b || !(S.vel[hand]>thr)) return null;
-  const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
-  if(distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) >= R) return null;
-  if(S.dirCheck && n.dir){
-    const w=DIRS[n.dir], sw=S.swing[hand];
-    if((sw.x*w.x + sw.y*w.y) <= 0.55) return 'dir';
-  }
-  return 'ok';
-}
 
-/* ---------- 튜토리얼: 멈춘 큐브 → 화살표 → 날아오는 큐브 → (어려움) 폭탄 ----------
-   준비 화면에서 도구가 보이면 시작하고, 끝나면 준비 화면으로 돌아가 카운트다운.
-   어떻게 휘두르는지는 사람 그림(joy-guide.js)으로 알려준다. 오래 막히면 다음 단계로 넘어간다 */
+/* ---------- 연습: 멈춘 큐브 → 화살표 → 날아오는 큐브 → (어려움) 폭탄 ----------
+   어느 손을 어떻게 휘두르는지는 조이콘 그림(joy-guide.js)으로 알려준다. 오래 막히면 다음 단계로 넘어간다 */
 let needTut=true;
 function startTut(now){
-  S.tut={ i:-1, since:now, msg:'', msgAt:-1e9, steps:[
-    { text:'왼손으로 베기', notes:[{hand:'L',col:1,row:1}] },
-    { text:'오른손으로 베기', notes:[{hand:'R',col:2,row:1}] },
+  S.tut={ i:-1, since:now, msg:'', msgAt:-1e9, hits:[], steps:[
+    { text:'왼손 휘두르기', notes:[{hand:'L',col:1,row:1}] },
+    { text:'오른손 휘두르기', notes:[{hand:'R',col:2,row:1}] },
     ...(S.dirCheck ? [{ text:'화살표 방향으로', notes:[{hand:'L',col:1,row:1,dir:'down'},{hand:'R',col:2,row:1,dir:'right'}] }] : []),
-    { text:'네모 틀에 닿을 때 베기', fly:true, notes:[{hand:'L',col:1,row:1},{hand:'R',col:2,row:1}] },
-    ...(S.diff.bomb ? [{ text:'폭탄은 피하기', hold:3000, notes:[{bomb:true,col:1,row:1}] }] : [])
+    { text:'네모 틀에 닿을 때', fly:true, notes:[{hand:'L',col:1,row:1},{hand:'R',col:2,row:1}] },
+    ...(S.diff.bomb ? [{ text:'폭탄은 베지 않기', hold:3000, notes:[{bomb:true,hand:'L',col:1,row:1}] }] : [])
   ]};
   S.screen='tut'; nextTut(now);
 }
 function nextTut(now){
   const T=S.tut, s=T.steps[++T.i];
   if(!s){ T.doneAt=now; return; }
-  T.since=T.moved=now; T.msg='';
+  T.since=T.moved=now; T.msg=''; T.hits=[];
   T.notes=s.notes.map((n,k)=>({ ...n, at: now+1800+k*1700, done:false }));
 }
-function cutFrame(q,R){                               // 베는 순간에 큐브가 꼭 맞는 틀
+function cutFrame(q,R,a=1){                              // 베는 순간에 큐브가 꼭 맞는 틀
   const z=R*1.5;
-  ctx.save(); ctx.strokeStyle='#E8ECF2'; ctx.lineWidth=3; ctx.setLineDash([10,8]); ctx.strokeRect(q.x-z/2,q.y-z/2,z,z); ctx.restore();
+  ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle='#E8ECF2'; ctx.lineWidth=3; ctx.setLineDash([10,8]); ctx.strokeRect(q.x-z/2,q.y-z/2,z,z); ctx.restore();
 }
 function endTut(){
   needTut=false; S.tut=null; JoyGuide.hide();
-  S.screen='ready'; S.ready={ okSince:0, countStart:0, since:performance.now(), lastBeep:-1 };
+  S.screen='ready'; S.ready={ countStart:0, lastBeep:-1 };
 }
 function stepTut(now,W,H){
-  const T=S.tut, s=T.steps[T.i], R=W*S.rad, thr=S.sens*W;
+  const T=S.tut, s=T.steps[T.i], R=W*S.rad, hits=T.hits; T.hits=[];
   const say=m=>{ T.msg=m; T.msgAt=now; };
   if(!s){
     JoyGuide.hide(); tutText(W,H,'연습 끝!');
@@ -1229,34 +765,25 @@ function stepTut(now,W,H){
     return;
   }
   if(!s.hold && now-T.moved>25000){ nextTut(now); return; }
+  const at=n=>s.fly ? (n.at-now)/1000 : 0, next=T.notes.find(n=>!n.done);
+  if(next && now-T.since>500) for(const { h, dir } of hits){
+    const n=T.notes.find(n=>!n.done && n.hand===h && Math.abs(at(n))<=W_GOOD), p=n && project(COLX[n.col],ROWY[n.row],at(n),W,H);
+    if(s.hold){ sfx('bomb'); T.since=now; const q=project(COLX[next.col],ROWY[next.row],0,W,H); S.fx.push({ x:q.x, y:q.y, r:R*0.6, life:1, color:'#FF3B30', perfect:true }); say('펑! 가만히 있으세요'); }
+    else if(!n){ if(!s.fly && next.hand!==h) say(next.hand==='L'?'왼손으로!':'오른손으로!'); }
+    else if(!dirOk(n,dir)) say('화살표 방향으로!');
+    else { n.done=true; T.moved=now; T.msgAt=-1e9; cutFx(h,p,R,dir,true); }
+  }
   for(const n of T.notes){
-    if(n.done) continue;
-    const dt = s.fly ? (n.at-now)/1000 : 0;
-    if(dt>APPROACH) continue;
+    const dt=at(n); if(n.done || dt>APPROACH) continue;
     const p=project(COLX[n.col],ROWY[n.row],dt,W,H);
-    if(n.bomb){
-      const hit=['L','R'].some(h=>{ const b=S.blade[h]; if(!b) return false;
-        const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
-        return distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) < R*0.8; });
-      if(hit){ if(now-T.msgAt>700) sfx('bomb'); T.since=now; say('폭탄이에요! 비키세요'); }
-      drawBomb(p,R); continue;
-    }
-    if(now-T.since>500 && Math.abs(dt)<=W_GOOD){
-      const own=cutBy(n.hand,n,p,R,thr), other=cutBy(n.hand==='L'?'R':'L',n,p,R,thr);
-      if(own==='ok'){
-        n.done=true; T.moved=now; spawnShards(p,R,S.colors[n.hand],S.swing[n.hand]);
-        S.fx.push({x:p.x,y:p.y,r:R*0.5,life:1,color:S.colors[n.hand],perfect:true}); sfx('cut'); continue;
-      }
-      if(own==='dir') say('화살표 방향으로!');
-      else if(other) say('반대쪽 손으로!');
-    }
+    if(n.bomb){ drawBomb(p,R); continue; }
     if(dt < -W_MISS){ n.at=now+1900; say('한 번 더!'); continue; }
     if(s.fly) cutFrame(project(COLX[n.col],ROWY[n.row],0,W,H),R);
     drawCube(n,p,R);
   }
-  const left = s.hold ? Math.max(0,Math.ceil((s.hold-(now-T.since))/1000)) : 0, next = T.notes.find(n=>!n.done && !n.bomb);
-  if(next) JoyGuide.show({ arm:next.hand, dir:next.dir||'down', color:S.colors[next.hand], text:s.text, at:next.hand==='L'?'left':'right', size:42 }); else JoyGuide.hide();
-  tutText(W,H, now-T.msgAt<1500 ? T.msg : s.hold ? `${s.text}  ${left}` : '', `${T.i+1} / ${T.steps.length}   ·   B 건너뛰기`);
+  const left = s.hold ? Math.max(0,Math.ceil((s.hold-(now-T.since))/1000)) : 0, cur = T.notes.find(n=>!n.done && !n.bomb);
+  if(cur) JoyGuide.show({ move:'swing', kind:cur.hand, dir:cur.dir||'down', color:S.colors[cur.hand], text:s.text, at:cur.hand==='L'?'left':'right', size:44 }); else JoyGuide.hide();
+  tutText(W,H, now-T.msgAt<1500 ? T.msg : s.hold ? `${s.text}  ${left}` : '', `${T.i+1} / ${T.steps.length}   ·   B 건너뛰기` + (S.kbd ? '   ·   왼손 W A S D, 오른손 방향키' : ''));
   if(s.hold ? now-T.since>s.hold : T.notes.every(n=>n.done)) nextTut(now);
 }
 function tutText(W,H,title,step){
@@ -1267,48 +794,19 @@ function tutText(W,H,title,step){
   ctx.restore();
 }
 function updatePlay(W,H){
-  const t=songTime(), R=W*S.rad, thr=S.sens*W;
+  const t=songTime(), R=W*S.rad;
   $('progress').style.width = Math.min(100, ((t-S.segStart)/S.segDur)*100)+'%';
 
   const live = S.notes.filter(n => !n.dead && (n.t-t) <= APPROACH+0.3);
   live.sort((a,b)=> b.t-a.t);
-
   for(const n of live){
     const dt=n.t-t;
-    const p=project(COLX[n.col], ROWY[n.row], dt, W, H);
-
-    if(n.bomb){
-      if(!n.judged && Math.abs(dt)<=0.12){
-        for(const h of ['L','R']){
-          const b=S.blade[h]; if(!b) continue;
-          const hx=b.dx*b.len/2, hy=b.dy*b.len/2;
-          if(distToSeg(p.x,p.y,b.x-hx,b.y-hy,b.x+hx,b.y+hy) < R*0.8){
-            n.judged=n.dead=true; S.combo=0; S.score=Math.max(0,S.score-150);
-            S.fx.push({x:p.x,y:p.y,r:R*0.6,life:1,color:'#FF3B30',perfect:true});
-            sfx('bomb'); break;
-          }
-        }
-      }
-      if(dt < -0.16){ n.judged=n.dead=true; continue; }
-      if(!n.dead) drawBomb(p,R);
-      continue;
-    }
-
-    if(!n.judged && Math.abs(dt)<=W_GOOD){
-          if(cutBy(n.hand,n,p,R,thr)==='ok'){
-            const sw=S.swing[n.hand];
-            const perfect = Math.abs(dt)<=W_PERFECT;
-            n.judged=n.dead=true;
-            S.combo++; S.maxCombo=Math.max(S.maxCombo,S.combo);
-            S.score += Math.round((perfect?300:120)*(1+Math.min(S.combo,50)/50));
-            perfect ? S.perfect++ : S.good++;
-            spawnShards(p,R,S.colors[n.hand],sw);
-            S.fx.push({x:p.x,y:p.y,r:R*0.5,life:1,color:S.colors[n.hand],perfect});
-            sfx('cut');
-            continue;
-          }
-    }
-    if(dt < -W_MISS && !n.judged){ n.judged=n.dead=true; S.miss++; S.combo=0; continue; }
+    if(!n.beat && dt<=0){ n.beat=true; S.pulse=1; }
+    if(n.bomb){ if(dt < -0.2) n.judged=n.dead=true; else drawBomb(project(COLX[n.col],ROWY[n.row],dt,W,H),R); continue; }
+    if(n.early && dt < -0.1){ hit(n,n.early.h,n.early.dt,n.early.dir); continue; }
+    if(dt < -W_MISS){ n.judged=n.dead=true; S.miss++; S.combo=0; continue; }
+    if(dt<0.7 && dt>-W_GOOD) cutFrame(project(COLX[n.col],ROWY[n.row],0,W,H),R,Math.min(1,(0.7-dt)/0.4)*0.6);
+    const p=project(COLX[n.col],ROWY[n.row],dt,W,H); p.late=dt<-W_GOOD;      // 늦어서 벨 수 없는 큐브는 흐리게
     drawCube(n,p,R);
   }
 
@@ -1321,7 +819,7 @@ function updatePlay(W,H){
   if(t > S.segStart+S.segDur+0.4) endGame();
 }
 function drawCube(n,p,R){
-  const size=R*1.5*p.s, col=S.colors[n.hand], alpha=Math.min(1,p.s*2.4);
+  const size=R*1.5*p.s, col=S.colors[n.hand], alpha=Math.min(1,p.s*2.4)*(p.late?0.35:1);
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(p.x,p.y);
   ctx.shadowColor=col; ctx.shadowBlur=26*p.s;
   ctx.fillStyle=col; ctx.globalAlpha=alpha*0.20;
@@ -1371,17 +869,57 @@ function drawShards(){
     ctx.restore();
   }
 }
+/* ---------- 칼: 화면 아래 손에서 조이콘이 가리키는 곳까지 ---------- */
+const blade={ L:null, R:null }, trail={ L:[], R:[] }, pull={ L:null, R:null };
+const NEUTRAL=8;                                        // 편하게 들었을 때 위로 들린 정도(도). 이때 칼끝이 가운데 높이
+function aimOf(h,now){
+  const k=keyAnim[h];
+  if(k){                                               // 키보드로 휘두른 모습
+    const p=(now-k.t0)/1000, e=x=>x<0?0:x>1?1:x*x*(3-2*x), q=p<0.1 ? -1+2*e(p/0.1) : 1-e((p-0.1)/0.25);
+    if(p<0.35) return { a:-k.d.x*34*q, b:NEUTRAL-k.d.y*34*q };
+    keyAnim[h]=null;
+  }
+  return hands[h] || (S.kbd ? { a:0, b:NEUTRAL } : null);
+}
+function moveBlades(W,H,now){
+  for(const h of ['L','R']){
+    const m=aimOf(h,now), T=trail[h], side=h==='L'?-1:1;
+    if(!m){ blade[h]=null; T.length=0; continue; }
+    const bx=W*(0.5+side*0.2), by=H*0.52, clamp=(v,a,b)=>v<a?a:v>b?b:v;
+    let x=bx-clamp(m.a,-70,70)*W*0.0085, y=by-clamp(m.b-NEUTRAL,-75,75)*H*0.0115;
+    const q=pull[h];
+    if(q){                                             // 벤 순간에는 칼이 큐브를 지나가게 살짝 끌어당김
+      const dx=q.p.x-x, dy=q.p.y-y, along=dx*q.dir.x+dy*q.dir.y;
+      x+=(dx-along*q.dir.x)*q.life; y+=(dy-along*q.dir.y)*q.life;
+      if((q.life-=0.09)<=0) pull[h]=null;
+    }
+    const b=blade[h]={ x, y, gx:W*(0.5+side*0.3)+(x-bx)*0.3, gy:H*1.06+(y-by)*0.15 };
+    T.push({ ...b, t:now }); while(T.length && now-T[0].t>130) T.shift();
+  }
+}
+function drawTrails(){
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for(const h of ['L','R']){
+    const T=trail[h]; ctx.fillStyle=S.colors[h];
+    for(let i=1;i<T.length;i++){
+      const a=T[i-1], b=T[i], mid=p=>[p.gx+(p.x-p.gx)*0.55, p.gy+(p.y-p.gy)*0.55];
+      if(Math.hypot(b.x-a.x,b.y-a.y)<6) continue;
+      ctx.globalAlpha=0.42*i/T.length;
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(...mid(b)); ctx.lineTo(...mid(a)); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function drawBlades(){
   if(S.screen==='menu' || S.screen==='result') return;
+  const u=canvas.height/720;
   for(const h of ['L','R']){
-    const b=S.blade[h]; if(!b) continue;
-    const col=S.colors[h], hx=b.dx*b.len/2, hy=b.dy*b.len/2;
-    ctx.save(); ctx.lineCap='round';
-    ctx.shadowColor=col; ctx.shadowBlur=26;
-    ctx.strokeStyle=col; ctx.lineWidth=9; ctx.globalAlpha=0.85;
-    ctx.beginPath(); ctx.moveTo(b.x-hx,b.y-hy); ctx.lineTo(b.x+hx,b.y+hy); ctx.stroke();
-    ctx.shadowBlur=0; ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.globalAlpha=0.9;
-    ctx.beginPath(); ctx.moveTo(b.x-hx,b.y-hy); ctx.lineTo(b.x+hx,b.y+hy); ctx.stroke();
+    const b=blade[h]; if(!b) continue;
+    const L=Math.hypot(b.x-b.gx,b.y-b.gy)||1, nx=-(b.y-b.gy)/L, ny=(b.x-b.gx)/L;
+    const body=(w0,w1)=>{ ctx.beginPath(); ctx.moveTo(b.gx+nx*w0,b.gy+ny*w0); ctx.lineTo(b.x+nx*w1,b.y+ny*w1); ctx.arc(b.x,b.y,w1,0,Math.PI*2); ctx.lineTo(b.x-nx*w1,b.y-ny*w1); ctx.lineTo(b.gx-nx*w0,b.gy-ny*w0); ctx.closePath(); ctx.fill(); };
+    ctx.save();
+    ctx.shadowColor=ctx.fillStyle=S.colors[h]; ctx.shadowBlur=26*u; ctx.globalAlpha=0.9; body(17*u,5.5*u);
+    ctx.shadowBlur=0; ctx.fillStyle='#fff'; body(7*u,2.6*u);
     ctx.restore();
   }
 }
@@ -1392,124 +930,31 @@ function drawFx(){
     ctx.save(); ctx.globalAlpha=f.life;
     ctx.strokeStyle=f.color; ctx.lineWidth=f.perfect?4:2;
     ctx.beginPath(); ctx.arc(f.x,f.y,f.r+(1-f.life)*95,0,Math.PI*2); ctx.stroke();
+    if(f.dir){                                          // 베인 자리에 남는 칼자국
+      const L=f.r*(2.6+(1-f.life)*2);
+      ctx.strokeStyle='#fff'; ctx.lineCap='round'; ctx.lineWidth=10*f.life*f.life;
+      ctx.beginPath(); ctx.moveTo(f.x-f.dir.x*L,f.y-f.dir.y*L); ctx.lineTo(f.x+f.dir.x*L,f.y+f.dir.y*L); ctx.stroke();
+    }
     ctx.restore();
   }
 }
 
 /* =========================================================
-   수동 보정
+   설정 저장
    ========================================================= */
-function openCal(){
-  S.screen='cal'; S.calStep=0;
-  S.target={L:null,R:null}; S.track={L:{found:false},R:{found:false}};
-  S.blade={L:null,R:null}; S.bvec={L:null,R:null};
-  $('menu').classList.add('hidden'); $('cal').classList.add('on');
-  updateCalUI();
-}
-function closeCal(){
-  S.screen='menu'; $('cal').classList.remove('on'); $('menu').classList.remove('hidden');
-  updateModeUI();
-}
-function updateCalUI(){
-  const s=S.calStep;
-  $('calStep').textContent = `Step ${Math.min(s+1,2)} / 2`;
-  $('calDone').disabled = !(S.target.L && S.target.R);
-  $('calSub').className='sub';
-  if(s===0){
-    $('calSay').innerHTML='<b>왼손</b>에 든 도구를 카메라에 비추고, 화면에서 그 도구를 <b>클릭</b>하세요.';
-    $('calSub').textContent='파랑·초록·보라·청록 계열을 쓰세요. 빨강·주황·분홍은 피부색과 같은 계열이라 얼굴과 팔이 함께 잡힙니다.';
-  }else if(s===1){
-    $('calSay').innerHTML='이번엔 <b>오른손</b> 도구를 클릭하세요.';
-    $('calSub').textContent='왼손과 확실히 다른 색으로.';
-  }else{
-    $('calSay').innerHTML='도구를 휘둘러 보세요. <b>진한 색으로 칠해진 부분만</b> 도구로 인식됩니다.';
-    $('calSub').textContent='회색은 무시된 덩어리, 붉은 영역은 제외된 얼굴입니다.';
-  }
-}
-function updateCalHint(){
-  const n=(S.track.L.found?1:0)+(S.track.R.found?1:0);
-  $('calHint').textContent = S.calStep>=2
-    ? (n===2 ? '양손 추적 중' : n===1 ? '한쪽만 잡힙니다' : '도구가 안 잡힙니다')
-    : '';
-}
-$('cal').addEventListener('click', e => {
-  if(e.target.closest('.bar')) return;
-  if(S.calStep>=2) return;
-  const cx=Math.round(e.clientX/canvas.width*SW), cy=Math.round(e.clientY/canvas.height*SH);
-  const c=samplePatch(cx,cy);
-  if(c.s<0.30 || c.v<0.20){
-    $('calSub').className='sub bad';
-    $('calSub').textContent='이 색은 너무 흐리거나 어두워 인식이 어렵습니다. 더 진한 도구를 쓰거나 조명이 닿는 쪽에서 다시 클릭하세요.';
-    return;
-  }
-  const hand = S.calStep===0 ? 'L':'R';
-  if(hand==='R' && S.target.L && hueDist(c.h, S.target.L.h) < 40){
-    $('calSub').className='sub bad';
-    $('calSub').textContent='왼손 도구와 색이 너무 비슷합니다.';
-    return;
-  }
-  S.target[hand]=c; S.colors[hand]=hsv2hex(c.h,c.s);
-  const auto=Math.min(0.8, Math.max(0.35, c.s*0.65));
-  S.satMin=Math.max(S.satMin, auto);
-  $('satMin').value=S.satMin.toFixed(2); $('satLbl').textContent=S.satMin.toFixed(2);
-  S.calStep++; updateCalUI();
-  if(isSkinHue(c.h)){
-    $('calSub').className='sub bad';
-    $('calSub').innerHTML='⚠ 이 색은 <b>피부색과 같은 계열</b>입니다. 얼굴·팔이 같이 잡힐 수 있습니다.';
-  }
-  const ring=$('calRing');
-  ring.style.display='block';
-  ring.style.left=e.clientX+'px'; ring.style.top=e.clientY+'px';
-  ring.style.borderColor=S.colors[hand];
-  setTimeout(()=> ring.style.display='none', 700);
-});
-$('calRedo').addEventListener('click', () => {
-  S.calStep=0; S.target={L:null,R:null};
-  S.track={L:{found:false},R:{found:false}}; S.blade={L:null,R:null};
-  updateCalUI();
-});
-$('calCancel').addEventListener('click', closeCal);
-$('calDone').addEventListener('click', closeCal);
-$('acRedo').addEventListener('click', openAuto);
-$('acCancel').addEventListener('click', closeAuto);
-$('acDone').addEventListener('click', closeAuto);
-
 const SETUP_KEY='beatslasher_setup';
+const sensText=v=>v<=180?'약하게':v<=300?'보통':'세게';
 function saveSetup(){
-  try{ localStorage.setItem(SETUP_KEY, JSON.stringify({
-    mode:S.mode, target:S.target, colors:S.colors, satMin:S.satMin, diff:S.diff, songId:S.songId, offset:S.offset })); }catch(e){}
+  try{ localStorage.setItem(SETUP_KEY, JSON.stringify({ diff:S.diff, songId:S.songId, offset:S.offset, swing:S.sens })); }catch(e){}
 }
 function restoreSetup(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(SETUP_KEY)||'null'); }catch(e){}
   if(!d) return;
-  if(d.mode) S.mode=d.mode;
-  if(d.target && d.target.L && d.target.R){ S.target=d.target; if(d.colors) S.colors=d.colors; }
-  if(d.satMin){ S.satMin=d.satMin; $('satMin').value=S.satMin.toFixed(2); $('satLbl').textContent=S.satMin.toFixed(2); }
   if(d.diff) S.diff=d.diff;
   if(typeof d.offset==='number'){ S.offset=d.offset; $('offset').value=Math.round(S.offset*1000); $('offLbl').textContent=Math.round(S.offset*1000)+' ms'; }
+  if(d.swing>=120){ S.sens=d.swing; $('sens').value=S.sens; $('sensLbl').textContent=sensText(S.sens); }
   if(d.songId && S.songs.some(x=>x.id===d.songId)){ S.songId=d.songId; refreshSongs(); }
-  [...$('mode').children].forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.m===S.mode)));
   [...$('diff').children].forEach(b=>b.setAttribute('aria-pressed', String(+b.dataset.gap===S.diff.gap)));
-}
-function updateModeUI(){
-  const isColor = S.mode==='color';
-  $('swWrap').style.display = isColor?'flex':'none';
-  $('calRow').style.display = isColor?'flex':'none';
-  $('colorTunes').style.display = isColor?'block':'none';
-  $('trackHead').style.display = isColor?'block':'none';
-  $('swL').style.background = S.target.L ? S.colors.L : 'var(--line)';
-  $('swR').style.background = S.target.R ? S.colors.R : 'var(--line)';
-  $('swLt').textContent = S.target.L ? '지정됨' : '미지정';
-  $('swRt').textContent = S.target.R ? '지정됨' : '미지정';
-  if(!isColor) S.colors={ L:'#00E5FF', R:'#FF2D95' };
-
-  const st=$('status'); st.className='status';
-  const ready = !isColor || (S.target.L && S.target.R);
-  $('startBtn').disabled = !ready || !S.landmarker;
-  st.textContent = !S.landmarker ? '카메라를 준비하는 중…'
-    : !ready ? '도구 색을 잡아야 시작할 수 있습니다. 자동 보정을 눌러보세요.'
-    : '준비 완료. 카메라에서 2~3m 떨어져 서세요.';
-  saveSetup();
 }
 
 /* =========================================================
@@ -1530,13 +975,7 @@ function renderRank(){
 /* =========================================================
    UI
    ========================================================= */
-$('mode').addEventListener('click', e => {
-  const b=e.target.closest('button'); if(!b) return;
-  [...$('mode').children].forEach(x=>x.setAttribute('aria-pressed','false'));
-  b.setAttribute('aria-pressed','true'); S.mode=b.dataset.m; updateModeUI();
-});
-$('autoBtn').addEventListener('click', openAuto);
-$('calBtn').addEventListener('click', openCal);
+$('conBtn').addEventListener('click', () => Hub.connect());
 
 $('songList').addEventListener('click', async e => {
   const del = e.target.closest('[data-del]');
@@ -1581,7 +1020,7 @@ $('song').addEventListener('change', async e => {
   }
   e.target.value='';
   await refreshSongs();
-  if(!$('status').classList.contains('err')) updateModeUI();
+  if(!st.classList.contains('err')) showCons(true);
 });
 
 $('segStart').addEventListener('change', () => { const s=currentSong(); if(s){ s.segStart=+$('segStart').value||0; putSong(s); } });
@@ -1595,40 +1034,35 @@ $('diff').addEventListener('click', e => {
   saveSetup();
 });
 $('startBtn').addEventListener('click', prepareGame);
-$('startBtn').disabled = true;
 
 $('saveBtn').addEventListener('click', () => saveResult($('playerName').value.replace(/\D/g,'')));
 $('againBtn').addEventListener('click', backToMenu);
 $('tuneTab').addEventListener('click', () => $('tune').classList.toggle('open'));
 $('offset').addEventListener('input', e => { S.offset=+e.target.value/1000; $('offLbl').textContent=e.target.value+' ms'; saveSetup(); });
-$('sens').addEventListener('input',   e => { S.sens=+e.target.value; $('sensLbl').textContent=(+e.target.value).toFixed(2); });
-$('rad').addEventListener('input',    e => { S.rad=+e.target.value; $('radLbl').textContent=+e.target.value<0.08?'좁음':+e.target.value>0.11?'넓음':'보통'; });
+$('sens').addEventListener('input',   e => { S.sens=+e.target.value; $('sensLbl').textContent=sensText(S.sens); saveSetup(); });
 $('dirCheck').addEventListener('change', e => { S.dirCheck=e.target.checked; });
-$('hueTol').addEventListener('input', e => { S.hueTol=+e.target.value; $('hueLbl').textContent=e.target.value+'°'; });
-$('satMin').addEventListener('input', e => { S.satMin=+e.target.value; $('satLbl').textContent=(+e.target.value).toFixed(2); });
-$('minPix').addEventListener('input', e => { S.minPix=+e.target.value; $('pixLbl').textContent=e.target.value+' px'; });
-$('headMask').addEventListener('change', e => { S.useHeadMask=e.target.checked; });
-$('showMask').addEventListener('change', e => { S.showMask=e.target.checked; });
-
+// 조이콘이 없을 때 시험용: 왼손 W A S D, 오른손 방향키
+const KEYSWING={ KeyW:['L','up'], KeyA:['L','left'], KeyS:['L','down'], KeyD:['L','right'], ArrowUp:['R','up'], ArrowLeft:['R','left'], ArrowDown:['R','down'], ArrowRight:['R','right'] };
 document.addEventListener('keydown', e => {
+  Hub.activity();
+  const k=KEYSWING[e.code];
+  if(k && ['ready','tut','play'].includes(S.screen)){ e.preventDefault(); if(!e.repeat) keySwing(k[0],k[1]); return; }
   if(e.code==='Space'){
     if(S.screen==='tut'){ e.preventDefault(); endTut(); }
     else if(S.screen==='result'){ e.preventDefault(); backToMenu(); }
     else if(S.screen==='menu' && !$('startBtn').disabled){ e.preventDefault(); prepareGame(); }
   }
-  if((e.key==='s'||e.key==='S') && S.screen==='play') $('tune').classList.toggle('open');
+  if(e.code==='KeyT' && S.screen==='play') $('tune').classList.toggle('open');
   if(e.key==='Escape'){
     if(S.screen==='play') endGame();
     else if(S.screen==='ready' || S.screen==='tut') abortToMenu();
-    else if(S.screen==='cal') closeCal();
-    else if(S.screen==='autocal') closeAuto();
   }
 });
 
 /* =========================================================
-   게임 센터 연결 — 조이콘은 리모컨 역할 (A 시작, 결과 입력)
+   게임 센터 연결 — 두 조이콘의 움직임(hands), A 시작, 결과 입력
    ========================================================= */
-Hub.usesEscape = () => ['play','ready','tut','cal','autocal'].includes(S.screen);
+Hub.usesEscape = () => ['play','ready','tut'].includes(S.screen);
 function saveResult(sid){
   if(Records.check(sid)){ $('playerName').focus(); return; }
   mine=Records.add('rhythm',{ sid, score:S.score, info:`정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보` });
@@ -1645,10 +1079,10 @@ Hub.on('button', b => {
     if(S.screen==='tut') endTut();
     else if(S.screen==='ready') abortToMenu();
     else if(S.screen==='result') backToMenu();
-    else if(S.screen==='cal') closeCal();
-    else if(S.screen==='autocal') closeAuto();
   }
 });
+Hub.on('hands', d => { const now=performance.now(); S.connected=S.connected||!!(d.L||d.R); for(const h of ['L','R']){ hands[h]=d[h]; if(d[h]) feedSwing(h,d[h],now); } });
+for(const type of ['hello','controller']) Hub.on(type, d => { S.connected=!!d.connected; });
 Hub.on('form', d => { if(S.screen==='result') saveResult(d.values.sid); });
 Hub.on('formSkip', () => { if(S.screen==='result') backToMenu(); });
 Hub.on('exit', () => {
@@ -1659,7 +1093,7 @@ Hub.on('exit', () => {
 // 화면이 바뀔 때마다 화면 안내를 맞춰줌
 let padKey='';
 setInterval(() => {
-  const key = S.screen + '|' + $('startBtn').disabled + '|' + !!S.landmarker;
+  const key = S.screen + '|' + (S.screen==='menu' && !missing() && S.connected);
   if(key===padKey) return;
   padKey = key;
   if(S.screen==='result'){
@@ -1669,24 +1103,16 @@ setInterval(() => {
       fields:[{ id:'sid', label:'학번', inputmode:'numeric', maxlength:10 }],
       submit:'기록 등록', skip:'등록 없이 넘어가기'
     });
-  } else if(S.screen==='menu'){
-    Hub.setPad('camera', { title:'비트 슬래셔', hint:
-      !S.landmarker ? '카메라를 준비하는 중입니다.'
-      : $('startBtn').disabled ? '진행자가 노트북에서 인식 방식과 도구 색을 먼저 맞춰주세요.'
-      : 'A를 누르면 시작합니다. 카메라에서 2~3m 떨어져 서세요.' });
-  } else if(S.screen==='ready'){
-    Hub.setPad('camera', { title:'준비', hint:'도구를 들고 카메라 앞에 서세요. B를 누르면 취소합니다.' });
-  } else if(S.screen==='tut'){
-    Hub.setPad('camera');                              // 안내는 게임 화면에 있음
-  } else if(S.screen==='play'){
-    Hub.setPad('camera', { title:'플레이 중', hint:'화살표 방향대로 큐브를 베세요.' });
-  } else {
-    Hub.setPad('camera', { title:'보정 중', hint:'노트북 화면의 안내를 따라주세요. B를 누르면 닫힙니다.' });
-  }
+  } else Hub.setPad('swing', { title:'비트 슬래셔', hint: S.screen==='menu' && S.connected && !missing() ? 'A를 누르면 시작합니다.' : '' });
 }, 200);
 
-renderRank();
-initVision();
+(async () => {
+  try{ db = await openDB(); await refreshSongs(); }
+  catch(e){ console.warn('보관함을 열 수 없습니다', e); }
+  restoreSetup(); renderRank(); showCons(true);
+  requestAnimationFrame(loop);
+  Hub.ready();
+})();
 </script>
 </body>
 </html>

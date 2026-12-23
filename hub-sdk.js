@@ -6,6 +6,7 @@
  *   Hub.on('pointer', ({x, y, speed}) => {})   // 조이콘 조준 위치 (0~1), 휘두르는 속도 (화면 비율/초)
  *   Hub.on('button',  ({key, down, left}) => {})  // key: 'A' 'B' 'UP' 'DOWN' 'LEFT' 'RIGHT', left: 왼쪽 조이콘인지
  *   Hub.on('motion',  ({a, b, g}) => {})       // 조이콘 방향 (도). a 좌우, b 상하, g는 항상 0
+ *   Hub.on('hands',   ({L, R}) => {})          // games.json에서 input이 'pair'인 게임만. 두 조이콘의 { a, b, va, vb }, 없는 쪽은 null (joycon.js 참고)
  *   Hub.on('exit',    () => {})                // 홈으로 나가기 직전
  *   Hub.on('calibrate', ({a, b}) => {})        // X로 조준을 맞췄을 때의 기울기
  *   Hub.on('controller', ({connected}) => {})  // 조이콘 연결이 끊기거나 다시 붙었을 때
@@ -17,6 +18,8 @@
  *   Hub.exit()                  // 게임이 스스로 홈으로 돌아갈 때
  *   Hub.submitScore({sid, score})   // 게임 센터가 기록을 저장. 게임 안에 순위표도 보여주려면 records.js의 Records.add를 대신 씀
  *   Hub.activity()              // 카메라 게임 등에서 "아직 누가 하고 있음"을 알림
+ *   Hub.connect()               // 조이콘 고르는 창을 띄움. 클릭했을 때만 됨
+ *   Hub.centerHands()           // 두 조이콘이 지금 향한 쪽을 정면으로 맞춤
  *   Hub.usesEscape = () => true // 게임이 Esc를 직접 쓰는 동안 true. 이때도 Esc를 길게 누르면 홈으로 감
  *   Hub.setPad('dpad', '안내 문구')   // 게임 도중 화면 아래 안내 바꾸기
  *   Hub.setPad('motion', { title, hint })
@@ -45,6 +48,8 @@
     exit(){ inHub ? send({ type: 'exit' }) : console.info('[Hub] 홈으로 나가기 (개발 모드에서는 무시)'); },
     submitScore(data){ send({ type: 'score', data }); },
     activity(){ send({ type: 'activity' }); },
+    connect(){ send({ type: 'connect' }); },
+    centerHands(){ send({ type: 'center' }); },
     setPad(pad, opts){
       if (typeof opts === 'string') opts = { hint: opts };
       send(Object.assign({}, opts || {}, { type: 'pad', pad }));

@@ -7,10 +7,10 @@
  *   tap: 'A'                 눌렀다 떼는 버튼 (A B X Y + SL SR, 왼쪽 조이콘은 ▲ ▶ ▼ ◀ −)
  *   hold: 'A'                누르고 있는 버튼
  *   stick: 'down'            스틱 방향: up down left right, 좌우는 'lr', 사방은 'all'
- *   move: 'aim' | 'swing'    겨누기, 휘두르기.  dir: 'side'(좌우) | 'down'(위에서 아래로)
+ *   move: 'aim' | 'swing'    겨누기, 휘두르기.  dir: 'side'(좌우) | 'down' 'up' 'left' 'right'(그 방향으로 한 번)
+ *   color: '#00e5ff'         휘두를 때 조이콘 끝에 그릴 칼의 색 (칼로 베는 게임)
  *   ring: 3                  3초 동안 줄어드는 고리. 버튼에 닿는 순간이 누를 때
  *   kind: 'R' | 'L' | 'pair' 조이콘 종류 (안 적으면 지금 쥔 쪽. 왼쪽이면 A B X를 ▶ ▼ ▲로 바꿔 그림),  side: true  가로로 눕혀 쥐기
- *   arm: 'L' | 'R'           조이콘 대신 팔을 휘두르는 사람 (카메라 게임). dir: down up left right, color: 칼 색
  *   text: '휘두르기'          그림 아래 짧은 말,  at: 'bottom' | 'right' | 'left'  카드 위치,  size: 카드 높이(vh)
  */
 (function(){
@@ -59,48 +59,44 @@
     const btn = o.tap || o.hold, kind = o.kind || 'R', pair = kind === 'pair', side = !!o.side;
     let s = '', view;
     parts = {};
-    if (o.arm){
-      view = [-105, -92, 210, 176];
-      const c = o.color || Y;
-      s = `<circle cy="-50" r="19" fill="#cfd6e6"/><path d="M-27 -20 Q0 -32 27 -20 L21 40 H-21 Z" fill="#cfd6e6"/><path d="M-11 40 V80 M11 40 V80" stroke="#cfd6e6" stroke-width="15" stroke-linecap="round"/>`
-        + `<path d="${o.arm === 'L' ? 'M27 -16 L40 14 L34 38' : 'M-27 -16 L-40 14 L-34 38'}" fill="none" stroke="#8b94ab" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`
-        + `<path id="jgT" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round" opacity="0"/><path id="jgS" stroke="${c}" stroke-width="7" stroke-linecap="round"/><path id="jgR" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const conKind = pair ? 'R' : kind, k = btn && seen(btn, conKind, side);
+    const at = btn && (pair ? spot('R', false, k).map((v, i) => i ? v : v + 40) : spot(conKind, side, k));
+    let body = pair ? `<g transform="translate(-40 0)">${con('L', false, null)}</g><g transform="translate(40 0)">${con('R', false, k)}</g>` : con(conKind, side, k);
+    // 누를 버튼을 크게 키운 그림
+    let call = '';
+    if (btn){
+      const wide = btn.length > 1, up = side && at[1] < -20, b = side ? (up ? [at[0], -82] : [128, 0]) : pair ? [118, at[1]] : [82, at[1]];
+      const dx = b[0] - at[0], dy = b[1] - at[1], q = 13 / Math.hypot(dx, dy);
+      call = `<path d="M${at[0] + dx * q} ${at[1] + dy * q} L${b[0]} ${b[1]}" stroke="${Y}" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>`
+        + `<g transform="translate(${b[0]} ${b[1]})"><circle id="jgO" r="24" fill="none" stroke="${Y}" stroke-width="4" opacity="0"/><g id="jgB"><rect x="${wide ? -34 : -24}" y="-24" width="${wide ? 68 : 48}" height="48" rx="24" fill="${Y}" stroke="#fff" stroke-width="3"/>`
+        + `<text id="jgL" dy="10" text-anchor="middle" font-size="29" font-weight="900" fill="${INK}">${btn}</text></g><circle id="jgH" r="${wide ? 38 : 31}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)" opacity="0"/></g>`;
+    }
+    let st = '';
+    if (o.stick){
+      const p = pair ? [-40, -42] : spot(conKind, side, 'stick');
+      const dirs = { all: ['left', 'up', 'right', 'down'], lr: ['left', 'right'] }[o.stick] || [o.stick], V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      parts.dirs = dirs.map(d => V[d]);
+      st = dirs.map((d, i) => { const v = V[d]; return `<path data-d="${i}" d="M-9 5 L0 -6 L9 5" fill="none" stroke="${Y}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(${p[0] + v[0] * 33} ${p[1] + v[1] * 33}) rotate(${{ up: 0, right: 90, down: 180, left: 270 }[d]})"/>`; }).join('')
+        + `<circle id="jgK" cx="${p[0]}" cy="${p[1]}" r="13" fill="${Y}" stroke="#fff" stroke-width="2.5"/>`;
+    }
+    if (o.move){
+      const c = o.color, V = o.dir === 'down' || o.dir === 'up', back = o.dir === 'left', A = c ? 'M-134 -46 A178 178 0 0 1 134 -46' : 'M-86 -44 A132 132 0 0 1 86 -44';
+      view = c ? (V ? [-84, -196, 168, 330] : [-150, -164, 300, 300]) : V ? [-84, -136, btn ? 200 : 168, 256] : [-112, -128, 224, 222];
+      // 칼을 쥔 게임은 휘두를 방향을 화살표로도 보여줌
+      const tip = !c || o.dir === 'side' ? '' : V ? `<path d="M62 ${o.dir === 'down' ? '-96 V20 M46 0 L62 22 L78 0' : '22 V-94 M46 -74 L62 -96 L78 -74'}"` : `<path transform="translate(0 114)" d="${back ? 'M46 0 H-46 M-26 -18 L-48 0 L-26 18' : 'M-46 0 H46 M26 -18 L48 0 L26 18'}"`;
+      s = `<path id="jgT" fill="none" stroke="${c || Y}" stroke-width="22" stroke-linecap="round" opacity="0" d="${V ? `M0 ${c ? -170 : -120} V70` : A}"/>`
+        + (tip && `${tip} fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`)
+        + `<g id="jgM">${c ? `<path d="M0 -94 V-150" stroke="${c}" stroke-width="13" stroke-linecap="round"/><path d="M0 -94 V-150" stroke="#fff" stroke-width="5" stroke-linecap="round"/>` : ''}${o.move === 'aim' ? `<path d="M0 -102 V-136" stroke="${Y}" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><circle cy="-152" r="13" fill="none" stroke="${Y}" stroke-width="4"/><circle cy="-152" r="3" fill="${Y}"/>` : ''}${body}${call}</g>`;
+      if (o.move === 'aim') view = [-130, -170, btn ? 280 : 260, 270];
     } else {
-      const conKind = pair ? 'R' : kind, k = btn && seen(btn, conKind, side);
-      const at = btn && (pair ? spot('R', false, k).map((v, i) => i ? v : v + 40) : spot(conKind, side, k));
-      let body = pair ? `<g transform="translate(-40 0)">${con('L', false, null)}</g><g transform="translate(40 0)">${con('R', false, k)}</g>` : con(conKind, side, k);
-      // 누를 버튼을 크게 키운 그림
-      let call = '';
-      if (btn){
-        const wide = btn.length > 1, up = side && at[1] < -20, b = side ? (up ? [at[0], -82] : [128, 0]) : pair ? [118, at[1]] : [82, at[1]];
-        const dx = b[0] - at[0], dy = b[1] - at[1], q = 13 / Math.hypot(dx, dy);
-        call = `<path d="M${at[0] + dx * q} ${at[1] + dy * q} L${b[0]} ${b[1]}" stroke="${Y}" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>`
-          + `<g transform="translate(${b[0]} ${b[1]})"><circle id="jgO" r="24" fill="none" stroke="${Y}" stroke-width="4" opacity="0"/><g id="jgB"><rect x="${wide ? -34 : -24}" y="-24" width="${wide ? 68 : 48}" height="48" rx="24" fill="${Y}" stroke="#fff" stroke-width="3"/>`
-          + `<text id="jgL" dy="10" text-anchor="middle" font-size="29" font-weight="900" fill="${INK}">${btn}</text></g><circle id="jgH" r="${wide ? 38 : 31}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)" opacity="0"/></g>`;
-      }
-      let st = '';
-      if (o.stick){
-        const p = pair ? [-40, -42] : spot(conKind, side, 'stick');
-        const dirs = { all: ['left', 'up', 'right', 'down'], lr: ['left', 'right'] }[o.stick] || [o.stick], V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-        parts.dirs = dirs.map(d => V[d]);
-        st = dirs.map((d, i) => { const v = V[d]; return `<path data-d="${i}" d="M-9 5 L0 -6 L9 5" fill="none" stroke="${Y}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(${p[0] + v[0] * 33} ${p[1] + v[1] * 33}) rotate(${{ up: 0, right: 90, down: 180, left: 270 }[d]})"/>`; }).join('')
-          + `<circle id="jgK" cx="${p[0]}" cy="${p[1]}" r="13" fill="${Y}" stroke="#fff" stroke-width="2.5"/>`;
-      }
-      if (o.move){
-        view = o.dir === 'down' ? [-84, -136, btn ? 200 : 168, 256] : [-112, -128, 224, 222];
-        s = `<path id="jgT" fill="none" stroke="${Y}" stroke-width="22" stroke-linecap="round" opacity="0" d="${o.dir === 'down' ? 'M0 -120 V70' : 'M-86 -44 A132 132 0 0 1 86 -44'}"/>`
-          + `<g id="jgM">${o.move === 'aim' ? `<path d="M0 -102 V-136" stroke="${Y}" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><circle cy="-152" r="13" fill="none" stroke="${Y}" stroke-width="4"/><circle cy="-152" r="3" fill="${Y}"/>` : ''}${body}${call}</g>`;
-        if (o.move === 'aim') view = [-130, -170, btn ? 280 : 260, 270];
-      } else {
-        view = pair ? [-90, -106, btn ? 240 : 180, 212] : side ? [-100, btn && spot(conKind, side, seen(btn, conKind, true))[1] < -20 ? -112 : -56, btn ? 260 : 200, 0] : [-52, -104, btn ? 166 : 104, 208];
-        if (side){ if (btn && view[1] === -112) view[2] = 200; view[3] = 50 - view[1]; }
-        s = body + call + st;
-      }
+      view = pair ? [-90, -106, btn ? 240 : 180, 212] : side ? [-100, btn && spot(conKind, side, seen(btn, conKind, true))[1] < -20 ? -112 : -56, btn ? 260 : 200, 0] : [-52, -104, btn ? 166 : 104, 208];
+      if (side){ if (btn && view[1] === -112) view[2] = 200; view[3] = 50 - view[1]; }
+      s = body + call + st;
     }
     const h = (o.size || (o.move ? 38 : 32)) - (o.text ? 7 : 2.6);          // 그림 높이(vh): 카드에서 여백과 글자를 뺀 만큼
     box.innerHTML = `<svg viewBox="${view.join(' ')}" style="height:${h}vh;width:${(h * view[2] / view[3]).toFixed(2)}vh" aria-hidden="true">${s}</svg>${o.text ? `<p>${o.text}</p>` : ''}`;
     box.className = o.at || 'bottom';
-    for (const id of ['T', 'S', 'R', 'O', 'B', 'H', 'K', 'M', 'L']) parts[id] = box.querySelector('#jg' + id);
+    for (const id of ['T', 'O', 'B', 'H', 'K', 'M', 'L']) parts[id] = box.querySelector('#jg' + id);
     parts.arrows = [...box.querySelectorAll('[data-d]')];
   }
 
@@ -113,22 +109,13 @@
   function frame(now){
     raf = requestAnimationFrame(frame);
     const o = spec, t = Math.max(0, now - t0) / 1000;   // 첫 프레임의 시각은 t0보다 조금 이를 수 있음
-    if (o.arm){                                             // 팔을 들었다가 빠르게 베고, 잠깐 멈춤
-      const p = t % 1.5, k = ease((p - .45) / .22), m = o.arm === 'L' ? -1 : 1, d = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[o.dir || 'down'];
-      const cx = 62 * m, cy = -18, hx = cx + d[0] * (k - .5) * 76, hy = cy + d[1] * (k - .5) * 96, sx = 27 * m, sy = -16;
-      set(parts.R, { d: `M${sx} ${sy} Q${(sx + hx) / 2 + 6 * m} ${(sy + hy) / 2 + 16} ${hx} ${hy}` });
-      const u = d[0] ? [0, -1] : [m, 0], L = 38;
-      set(parts.S, { d: `M${hx} ${hy} L${hx + u[0] * L} ${hy + u[1] * L}` });
-      const a = [cx - d[0] * 38 + u[0] * L * .7, cy - d[1] * 48 + u[1] * L * .7], b = [hx + u[0] * L * .7, hy + u[1] * L * .7];
-      set(parts.T, { d: `M${a[0]} ${a[1]} L${b[0]} ${b[1]}`, opacity: k > 0 ? Math.max(0, .55 * (1 - (p - .67) / .5)).toFixed(2) : 0 });
-      return;
-    }
     if (o.move === 'aim'){                                  // 버튼 글자는 기울지 않게 되돌림
       const a = Math.sin(t * 1.9) * 24; set(parts.M, { transform: `rotate(${a.toFixed(1)} 0 70)` }); set(parts.L, { transform: `rotate(${(-a).toFixed(1)})` });
     }
     else if (o.move === 'swing'){
       const p = t % 1.7, k = ease((p - .5) / .2), back = ease((p - 1.15) / .5), q = k - back;
-      set(parts.M, { transform: o.dir === 'down' ? `translate(0 ${(-34 + 62 * q).toFixed(1)}) scale(1 ${(1 - .12 * q).toFixed(3)})` : `rotate(${(-42 + 84 * q).toFixed(1)} 0 70)` });
+      const m = o.dir === 'up' || o.dir === 'left' ? 1 - q : q;             // 거꾸로 가는 방향
+      set(parts.M, { transform: o.dir === 'down' || o.dir === 'up' ? `translate(0 ${(-34 + 62 * m).toFixed(1)}) scale(1 ${(1 - .12 * m).toFixed(3)})` : `rotate(${(-42 + 84 * m).toFixed(1)} 0 70)` });
       set(parts.T, { opacity: k > 0 && p < 1.15 ? (.6 * (1 - (p - .5) / .65)).toFixed(2) : 0 });
     }
     const both = o.stick && (o.tap || o.hold), len = both ? 2 : o.stick === 'all' ? 2.4 : o.stick === 'lr' ? 1.6 : 1.1;
@@ -152,7 +139,7 @@
   window.JoyGuide = {
     show(o){
       asked = o;
-      if (left && !o.kind && !o.arm){
+      if (left && !o.kind){
         const s = k => LEFT[k] || k; o = { ...o, kind: 'L' };
         if (o.tap) o.tap = s(o.tap); if (o.hold) o.hold = s(o.hold);
         if (o.text) o.text = o.text.replace(/(^| )([ABX])(?= |$)/g, (m, a, k) => a + s(k));

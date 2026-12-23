@@ -229,7 +229,7 @@ document.title = C.title;
 $('#brand').textContent = C.title;
 
 let games = [], sel = 0, current = null, padOverride = null;
-let joy = { connected: false, motion: false, keys: new Set(), a: 0, b: 0 }, lastFrame = 0;
+let joy = { connected: false, motion: false, keys: new Set(), a: 0, b: 0, hands: { L: null, R: null } }, lastFrame = 0;
 let ref = null, cur = { x: .5, y: .5 }, lastPtr = null;
 let homeHeld = false, homeDownAt = 0, lastActivity = performance.now(), loadTimer = null;
 let actO = null;
@@ -276,6 +276,7 @@ const SUIT = {
 };
 const BY = {     // 카드 오른쪽 위: 무엇으로 하는 게임인지
   controller: 'M8 1H16V23H8A5 5 0 0 1 3 18V6A5 5 0 0 1 8 1ZM9.5 5A2.6 2.6 0 1 0 9.5 10.2 2.6 2.6 0 1 0 9.5 5ZM9.5 13.4A1.1 1.1 0 1 0 9.5 15.6 1.1 1.1 0 1 0 9.5 13.4ZM9.5 18A1.1 1.1 0 1 0 9.5 20.2 1.1 1.1 0 1 0 9.5 18ZM7.2 15.7A1.1 1.1 0 1 0 7.2 17.9 1.1 1.1 0 1 0 7.2 15.7ZM11.8 15.7A1.1 1.1 0 1 0 11.8 17.9 1.1 1.1 0 1 0 11.8 15.7Z',
+  pair: 'M6 2.5H10.4V21.5H6A4.4 4.4 0 0 1 1.6 17.1V6.9A4.4 4.4 0 0 1 6 2.5ZM6.4 6A2 2 0 1 0 6.4 10 2 2 0 1 0 6.4 6ZM6.4 13.6A1.9 1.9 0 1 0 6.4 17.4 1.9 1.9 0 1 0 6.4 13.6ZM13.6 2.5H18A4.4 4.4 0 0 1 22.4 6.9V17.1A4.4 4.4 0 0 1 18 21.5H13.6ZM17.6 6.6A1.9 1.9 0 1 0 17.6 10.4 1.9 1.9 0 1 0 17.6 6.6ZM17.6 14A2 2 0 1 0 17.6 18 2 2 0 1 0 17.6 14Z',
   camera: 'M8 4H16L17.5 7H21A2 2 0 0 1 23 9V18A2 2 0 0 1 21 20H3A2 2 0 0 1 1 18V9A2 2 0 0 1 3 7H6.5ZM12 8.6A4.7 4.7 0 1 0 12 18 4.7 4.7 0 1 0 12 8.6ZM12 10.8A2.5 2.5 0 1 1 12 15.8 2.5 2.5 0 1 1 12 10.8Z'
 };
 const glyph = (d, cls) => `<svg viewBox="0 0 24 24" class="${cls || ''}" aria-hidden="true"><path fill-rule="evenodd" d="${d}"/></svg>`;
@@ -362,10 +363,11 @@ function move(dx, dy){
 /* ---------- 조이콘 연결 ---------- */
 let bypass = false;
 function setStatus(){
-  const on = joy.connected;
+  const on = joy.connected, { L, R } = joy.hands, both = !!(L && R);
   $('#dot').classList.toggle('on', on);
-  $('#statusText').textContent = !on ? '조이콘을 기다리는 중' : joy.motion ? '조이콘 연결됨 · 모션 조준' : '컨트롤러 연결됨 · 스틱 조준';
-  $('#hidTop').hidden = joy.motion || !JoyCon.canMotion;
+  $('#statusText').textContent = !on ? '조이콘을 기다리는 중' : both ? '조이콘 2개 연결됨' : joy.motion ? `${L ? '왼쪽' : '오른쪽'} 조이콘 연결됨` : '컨트롤러 연결됨 · 스틱 조준';
+  $('#hidTop').textContent = joy.motion ? '하나 더 연결' : '모션 연결';      // 두 개를 쓰는 게임이 있음
+  $('#hidTop').hidden = both || !JoyCon.canMotion;
   const home = $('#home'), gate = !on && !bypass, was = home.classList.contains('waiting');
   $('#join').hidden = !gate;
   home.classList.toggle('waiting', gate);
@@ -382,7 +384,7 @@ function lostBanner(show){
 }
 async function connectMotion(){
   if (!JoyCon.canMotion){ toast('모션 조준은 크롬이나 엣지에서만 됩니다'); return; }
-  try{ if (await JoyCon.request()) toast('조이콘 모션을 연결했습니다'); }
+  try{ const side = await JoyCon.request(); if (side) toast(`${side === 'L' ? '왼쪽' : '오른쪽'} 조이콘을 연결했습니다`); }
   catch(e){ toast('조이콘을 열지 못했습니다. 블루투스 연결을 확인하고 다시 눌러주세요', 4000); }
 }
 function enterWithoutJoycon(){ bypass = true; setStatus(); }
@@ -395,7 +397,7 @@ let held = new Set(), repeatAt = {};
 function readJoy(now){
   const dt = lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 0; lastFrame = now;
   const before = joy; joy = JoyCon.poll(dt);
-  if (joy.connected !== before.connected || joy.motion !== before.motion) setStatus();
+  if (joy.connected !== before.connected || joy.motion !== before.motion || ['L', 'R'].some(h => !joy.hands[h] !== !before.hands[h])) setStatus();
   if (joy.connected !== before.connected){
     if (joy.connected) bypass = false;
     lostBanner(!joy.connected);
@@ -409,7 +411,14 @@ function readJoy(now){
     else if (PadForm.isOpen && DIRS.includes(k) && now > repeatAt[k]){ repeatAt[k] = now + REPEAT.next; PadForm.key(k); }
   }
   held = joy.keys;
-  if (joy.connected && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
+  if (current && current.input === 'pair') sendHands(now);
+  else if (joy.connected && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
+}
+/* 양손에 하나씩 쥐는 게임: 조준 대신 두 조이콘의 방향과 빠르기를 따로 보냄 */
+function sendHands(now){
+  const { L, R } = joy.hands;
+  if ([L, R].some(h => h && Math.hypot(h.va, h.vb) > 60)) lastActivity = now;
+  toGame({ type: 'hands', L, R });
 }
 
 /* ---------- 게임이 요청한 입력칸과 안내 (Hub.setPad) ---------- */
@@ -461,9 +470,9 @@ function onButton(k, down){
   if (k === 'HOME'){ homeHeld = down; if (down) homeDownAt = performance.now(); return; }
   if (k === 'CAL'){
     if (!down || !current || current.input === 'camera' || PadForm.isOpen) return;
-    ref = { a: joy.a, b: joy.b };
+    ref = { a: joy.a, b: joy.b }; JoyCon.centerHands();
     toGame({ type: 'calibrate', a: joy.a, b: joy.b });
-    if (current.pad === 'motion') toast('조준을 가운데로 맞췄습니다', 1500);
+    if (current.pad === 'motion' || current.input === 'pair') toast('조준을 가운데로 맞췄습니다', 1500);
     return;
   }
   if (PadForm.isOpen && down){ PadForm.key(k); return; }
@@ -568,6 +577,8 @@ window.addEventListener('message', e => {
     case 'ready': hideLoading(); if (!PadForm.isOpen) frame.focus(); break;
     case 'exit': exitGame(); break;
     case 'activity': lastActivity = performance.now(); break;
+    case 'connect': connectMotion(); break;
+    case 'center': JoyCon.centerHands(); break;
     case 'pad': { const o = Object.assign({}, d); delete o.hub; delete o.type; padOverride = o; applyPad(); break; }
     case 'score': Records.add(current.id, d.data); break;
   }

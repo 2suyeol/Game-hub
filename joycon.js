@@ -9,8 +9,12 @@
  *   A·ZR = A,  B = B,  X = 조준 맞추기,  + = 홈
  *   왼쪽 조이콘은 같은 자리 버튼: ▶·ZL = A,  ▼ = B,  ▲ = 조준 맞추기,  − = 홈
  *
- *   JoyCon.poll(dt) → { connected, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b }
+ *   JoyCon.poll(dt) → { connected, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b, hands }
  *   a, b는 폰 방향 센서와 같은 약속의 각도(도): a는 왼쪽으로 돌리면 +, b는 위로 들면 +
+ *   두 개를 함께 연결하면 a, b는 마지막에 버튼이나 스틱을 만진 조이콘을 따라감
+ *
+ *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
+ *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
  */
 (function(){
   const NINTENDO = 0x057e, LEFT = 0x2006, RIGHT = 0x2007;
@@ -19,6 +23,7 @@
   const DEAD = .35, STALE_MS = 1500;
   const pads = new Map();                 // HIDDevice → 상태
   let yaw = 0, pitch = 0, left = false;  // left: 마지막에 누른 조이콘이 왼쪽인지
+  let active = null;                      // 조준에 쓰는 조이콘 (두 개를 연결했을 때 서로 섞이지 않게)
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- WebHID ---------- */
@@ -37,7 +42,7 @@
   async function open(dev){
     if (pads.has(dev) || dev.vendorId !== NINTENDO || (dev.productId !== LEFT && dev.productId !== RIGHT)) return;
     const st = { left: dev.productId === LEFT, at: 0, setupAt: performance.now(), keys: new Set(), sx: 0, sy: 0,
-                 up: null, bias: [0, 0, 0], win: [] };
+                 up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null };
     pads.set(dev, st);
     try{
       if (!dev.opened) await dev.open();
@@ -65,6 +70,7 @@
     st.sx = clamp((x - st.mid[0]) / 1300, -1, 1);
     st.sy = clamp((y - st.mid[1]) / 1300, -1, 1);
     st.keys = k;
+    if (k.size || Math.hypot(st.sx, st.sy) > .5) active = st;
   }
 
   // 손을 멈추고 있을 때의 자이로 값을 0점으로 삼아 조준이 흘러가지 않게 함
@@ -81,7 +87,43 @@
     return w.map((v, i) => v - st.bias[i]);
   }
 
+  /* 양손 게임용: 조이콘 하나의 방향을 세계 좌표(앞 = 화면 쪽, 왼쪽, 위)로 따로 계산.
+     칼처럼 세워 쥐어도 되도록 "끝이 어디로 움직이는지"로 휘두른 방향을 냄 */
+  const mul = (p, q) => [p[0]*q[0]-p[1]*q[1]-p[2]*q[2]-p[3]*q[3], p[0]*q[1]+p[1]*q[0]+p[2]*q[3]-p[3]*q[2],
+                         p[0]*q[2]-p[1]*q[3]+p[2]*q[0]+p[3]*q[1], p[0]*q[3]+p[1]*q[2]-p[2]*q[1]+p[3]*q[0]];
+  const norm = q => { const l = Math.hypot(...q) || 1; return q.map(v => v / l); };
+  const turn = (q, v) => mul(mul(q, [0, ...v]), [q[0], -q[1], -q[2], -q[3]]).slice(1);
+  function heading(q){                                              // 정면에서 왼쪽으로 얼마나 돌아가 있는지 (라디안)
+    const f = turn(q, [1, 0, 0]), u = turn(q, [0, 0, 1]), c = Math.hypot(f[0], f[1]);
+    return Math.atan2(f[1] * c - u[1] * f[2], f[0] * c - u[0] * f[2]);
+  }
+  const spin = (q, r) => norm(mul([Math.cos(r / 2), 0, 0, Math.sin(r / 2)], q));   // 위쪽 축으로 r만큼 돌림
+  function trackHand(st, w, acc, len, dt){
+    const RAD = Math.PI / 180, up = acc.map(n => n / (len || 1));
+    if (!st.q){
+      if (len < .5) return;
+      st.q = norm([1 + up[2], up[1], -up[0], 0]); st.q = spin(st.q, -heading(st.q));
+    }
+    st.q = norm(mul(st.q, [1, ...w.map(n => n * RAD * dt / 2)]));
+    if (Math.abs(len - 1) < .12 && Math.hypot(...w) < 80){          // 천천히 움직일 때만 중력으로 기울기를 바로잡음
+      const g = turn(st.q, up); st.q = norm(mul([1, g[1] * .005, -g[0] * .005, 0], st.q));
+    }
+    st.q = spin(st.q, -heading(st.q) * dt / 15);                    // 평소에 향하는 쪽을 정면으로 조금씩 되돌려 흘러감을 막음
+    const f = turn(st.q, [1, 0, 0]), v = turn(st.q, [0, w[2], -w[1]]), c = Math.max(.15, Math.sqrt(1 - f[1] * f[1]));
+    st.va += v[1] / c; st.vb += (f[0] * v[2] - f[2] * v[0]) / c; st.n++;
+    st.f = f;
+  }
+  function readHand(st){
+    if (st.n){
+      const fy = opt.flipYaw ? -1 : 1, fp = opt.flipPitch ? -1 : 1, D = 180 / Math.PI, f = st.f;
+      st.hand = { a: Math.asin(clamp(f[1], -1, 1)) * D * fy, b: Math.atan2(f[2], f[0]) * D * fp, va: st.va / st.n * fy, vb: st.vb / st.n * fp };
+      st.va = st.vb = st.n = 0;
+    }
+    return st.hand;
+  }
+
   function readMotion(st, d){
+    if (!active || performance.now() - active.at > STALE_MS) active = st;
     const RAD = Math.PI / 180, dt = .005, s = st.left ? 1 : -1;      // 오른쪽 조이콘은 센서가 뒤집혀 있음
     for (let i = 0; i < 3; i++){
       const o = 12 + i * 12, v = n => d.getInt16(o + n * 2, true);
@@ -89,6 +131,7 @@
       const acc = [v(0), s * v(1), s * v(2)].map(n => n / 4096);
       const w = removeBias(st, [v(3), s * v(4), s * v(5)].map(n => n * .06103 * opt.gyroScale));
       const len = Math.hypot(...acc);
+      trackHand(st, w, acc, len, dt);
       if (!st.up){ if (len < .5) continue; st.up = acc.map(n => n / len); }
       // 위쪽 방향을 자이로로 돌리고, 가만히 있을 때만 중력으로 조금씩 바로잡음
       const u = st.up, r = w.map(n => n * RAD * dt);
@@ -96,6 +139,7 @@
       if (Math.abs(len - 1) < .15) n = n.map((c, j) => c + (acc[j] / len - c) * .02);
       const nl = Math.hypot(...n) || 1; st.up = n = n.map(c => c / nl);
       // 손목이 돌아가 있어도 화면의 좌우·상하로 나눔
+      if (st !== active) continue;
       const side = Math.hypot(n[1], n[2]);
       yaw += (w[0]*n[0] + w[1]*n[1] + w[2]*n[2]) * dt * (opt.flipYaw ? -1 : 1);
       if (side > .2) pitch += (w[2]*n[1] - w[1]*n[2]) / side * dt * (opt.flipPitch ? -1 : 1);
@@ -134,12 +178,12 @@
 
   /* ---------- 매 프레임 ---------- */
   function poll(dt){
-    const now = performance.now(), keys = new Set();
+    const now = performance.now(), keys = new Set(), hands = { L: null, R: null };
     let sx = 0, sy = 0, motion = false, connected = false;
     const stick = (x, y) => { if (Math.hypot(x, y) > Math.hypot(sx, sy)){ sx = x; sy = y; } };
     for (const [dev, st] of pads){
       if (now - st.at < STALE_MS){
-        motion = connected = true;
+        motion = connected = true; hands[st.left ? 'L' : 'R'] = readHand(st);
         st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
       } else if (dev.opened && now - st.setupAt > 3000){             // 보고가 멈추면 다시 켜봄
         st.setupAt = now; setup(dev).catch(() => {});
@@ -149,8 +193,9 @@
     try{ list = [...navigator.getGamepads()]; }catch(e){}
     for (const g of list){
       if (!g || !g.connected) continue;
-      if (motion && /057e|joy-con/i.test(g.id)) continue;            // WebHID로 이미 읽는 조이콘
-      const n = keys.size; connected = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = /joy-con \(l\)|2006/i.test(g.id);
+      const isL = /joy-con \(l\)|2006/i.test(g.id), isR = /joy-con \(r\)|2007/i.test(g.id);
+      if (isL !== isR ? hands[isL ? 'L' : 'R'] : motion && /057e|joy-con/i.test(g.id)) continue;   // WebHID로 이미 읽는 조이콘
+      const n = keys.size; connected = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = isL;
     }
     const mag = Math.hypot(sx, sy);
     if (mag > DEAD){
@@ -160,18 +205,19 @@
       if (sx > .5) keys.add('RIGHT'); if (sx < -.5) keys.add('LEFT');
       if (sy > .5) keys.add('UP');    if (sy < -.5) keys.add('DOWN');
     }
-    return { connected, motion, left, keys, a: ((yaw % 360) + 360) % 360, b: pitch };
+    return { connected, motion, left, keys, a: ((yaw % 360) + 360) % 360, b: pitch, hands };
   }
 
   window.JoyCon = {
     poll,
     canMotion: !!hid,
     recenter(){ yaw = 0; pitch = 0; },
+    centerHands(){ for (const st of pads.values()) if (st.q) st.q = spin(st.q, -heading(st.q)); },
     // 사용자가 클릭했을 때만 부를 수 있음 (브라우저 규칙)
     async request(){
       const got = await hid.requestDevice({ filters: [LEFT, RIGHT].map(productId => ({ vendorId: NINTENDO, productId })) });
       for (const d of got) await open(d);
-      return got.length > 0;
+      return got.length ? (got[0].productId === LEFT ? 'L' : 'R') : '';      // 고른 조이콘이 어느 쪽인지
     }
   };
 })();
