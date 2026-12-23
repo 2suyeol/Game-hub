@@ -876,10 +876,12 @@ function startPC(){
   Hub.on('formSkip', () => { if (scene === 'entry') skipEntry(); });
   Hub.on('controller', d => {
     if (!d.connected){ if (scene === 'play') paused = true; }
+    else if (scene === 'home' && !greeted){ greeted = true; startTutorial(); }        // 게임을 켠 뒤에 연결됨
     else if (scene === 'play' && paused){ paused = false; resumeT = 3; }
   });
   // 게임을 켤 때 조이콘이 연결돼 있으면 조작 연습부터
-  Hub.on('hello', d => { if (d.connected) startTutorial(); else sendPad('home'); });
+  let greeted = false;
+  Hub.on('hello', d => { greeted = d.connected; if (greeted) startTutorial(); else sendPad('home'); });
   Hub.on('exit', () => { try{ if (AC) AC.close(); }catch(e){} });
   Hub.ready();
 }

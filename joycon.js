@@ -2,7 +2,7 @@
  * joycon.js — 조이콘 입력 (index.html이 불러옴)
  *
  * 두 가지 길로 읽습니다.
- *   1. WebHID  : 버튼 + 스틱 + 자이로. 크롬·엣지에서 "모션 연결"로 한 번 허용하면 다음부터 자동 연결
+ *   1. WebHID  : 버튼 + 스틱 + 자이로. 크롬·엣지에서 "오른쪽 연결"로 한 번 허용하면 다음부터 자동 연결
  *   2. Gamepad : 버튼 + 스틱. 허용 절차가 없음. 조준은 스틱으로 (다른 게임패드도 됨)
  *
  * 조이콘은 세워서 쥡니다 (어깨 버튼이 화면 쪽).
@@ -14,7 +14,10 @@
  *   JoyCon.poll(dt) → { connected, ready, motion, left, keys:Set('A','B','CAL','HOME','UP','DOWN','LEFT','RIGHT'), a, b, hands }
  *   a, b는 폰 방향 센서와 같은 약속의 각도(도): a는 왼쪽으로 돌리면 +, b는 위로 들면 +
  *   ready는 지금 쓸 수 있는 조이콘이 있는지 (solo일 때는 오른쪽이나 다른 게임패드)
- *   side: 오른쪽 조이콘을 가로로 눕혀 쥐는 게임용 { buttons, axes }. 번호는 크롬이 한 쪽 조이콘에 매기는 것과 같음 (모션 연결일 때만)
+ *
+ *   움직여서 조준하는 게임 (과일 자르기, 오빗 디펜스): JoyCon.solo(true, true)를 부르면 스틱으로는 조준하지 않음.
+ *     오른쪽 조이콘의 움직임이 안 들어오면 말없이 스틱 조준으로 넘어가지 않고 ready가 false가 됨
+ *   side: 오른쪽 조이콘을 가로로 눕혀 쥐는 게임용 { buttons, axes }. 번호는 크롬이 한 쪽 조이콘에 매기는 것과 같음 (WebHID일 때만)
  *
  *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
  *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
@@ -31,7 +34,7 @@
   const pads = new Map();                 // HIDDevice → 상태
   let yaw = 0, pitch = 0, left = false;  // left: 마지막에 누른 조이콘이 왼쪽인지
   let active = null;                      // 조준에 쓰는 조이콘 (두 개를 연결했을 때 서로 섞이지 않게)
-  let solo = false;                       // 오른쪽 조이콘만 쓰는 중
+  let solo = false, tilt = false;         // 오른쪽 조이콘만 쓰는 중, 그중에서도 움직임으로만 조준하는 중
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ---------- WebHID ----------
@@ -72,14 +75,14 @@
   }
   function tend(dev, st, now){
     if (st.busy || now < st.next) return;
-    const todo = !dev.opened ? 'open' : now - st.at > 700 ? 0x03 : st.zeroAt > st.imuAt ? 0x40 : st.lit ? 0 : 0x30;
+    const todo = !dev.opened ? 'open' : now - st.at > 700 ? 0x03 : !st.woke || st.zeroAt > st.imuAt ? 0x40 : st.lit ? 0 : 0x30;
     if (todo) serve(dev, st, todo);
   }
   async function serve(dev, st, todo){
     let ok = false; st.busy = true;
     try{
-      if (todo === 'open'){ await Promise.race([dev.open(), wait(6000)]); st.lit = false; ok = true; }
-      else { ok = await ask(dev, st, todo, todo === 0x03 ? 0x30 : 1); if (todo === 0x30) st.lit = true; }   // 0x30: 1번 불
+      if (todo === 'open'){ await Promise.race([dev.open(), wait(6000)]); st.lit = st.woke = false; ok = true; }      // woke: 연 뒤에 움직임 센서를 한 번은 켰는지
+      else { ok = await ask(dev, st, todo, todo === 0x03 ? 0x30 : 1); if (todo === 0x30) st.lit = true; if (todo === 0x40 && ok) st.woke = true; }   // 0x30: 1번 불
       st.err = '';
     }catch(e){ st.err = `${e.name}: ${e.message}`; }
     st.tries = todo === st.last ? st.tries + 1 : 1; st.last = todo;  // 같은 일을 되풀이할수록 천천히
@@ -161,6 +164,10 @@
 
   function readMotion(st, d){
     if (!(solo && st.left) && (!active || performance.now() - active.at > STALE_MS)) active = st;
+    // 센서가 켜져 있으면 가만히 있어도 값이 조금씩 흔들림. 똑같은 값만 계속 오면 꺼진 것
+    let raw = ''; for (let i = 12; i < 48; i += 2) raw += d.getInt16(i) + ',';
+    st.same = raw === st.raw ? st.same + 1 : 0; st.raw = raw;
+    if (st.same > 20){ st.zeroAt = st.at; return; }
     const RAD = Math.PI / 180, dt = .005, s = st.left ? 1 : -1;      // 오른쪽 조이콘은 센서가 뒤집혀 있음
     for (let i = 0; i < 3; i++){
       const o = 12 + i * 12, v = n => d.getInt16(o + n * 2, true);
@@ -234,7 +241,7 @@
       if (links[side] !== 'on') links[side] = st.link;
       if (now - st.at < STALE_MS){
         motion = connected = true;
-        if (solo && st.left){ leftHome = st.keys.has('HOME'); continue; }
+        if (solo && (st.left || tilt && !h)){ leftHome = leftHome || st.keys.has('HOME'); continue; }
         ready = true; if (!st.left) lying = { buttons: st.side, axes: [st.sy, st.sx] };
         st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
       }
@@ -247,15 +254,17 @@
       const isL = /joy-con \(l\)|2006/i.test(g.id), isR = /joy-con \(r\)|2007/i.test(g.id);
       if (isL !== isR ? hands[isL ? 'L' : 'R'] : (solo && isPair(g.id) ? hands.R : motion) && /057e|joy-con/i.test(g.id)) continue;   // WebHID로 이미 읽는 조이콘
       connected = true;
-      if (solo && isL){ const k = new Set(); readGamepad(g, k); leftHome = leftHome || k.has('HOME'); continue; }
+      if (solo && (isL || tilt && (isR || isPair(g.id)))){ const k = new Set(); readGamepad(g, k); leftHome = leftHome || k.has('HOME'); continue; }
       const n = keys.size; ready = true; stick(...readGamepad(g, keys)); if (keys.size > n) left = isL;
     }
-    if (leftHome && !ready) keys.add('HOME');                        // 왼쪽만 켜져 있어도 홈으로는 나갈 수 있게
+    if (leftHome && !ready) keys.add('HOME');                        // 쓸 수 없는 조이콘으로도 홈으로는 나갈 수 있게
     const mag = Math.hypot(sx, sy);
     if (mag > DEAD){
       const f = Math.min(1, (mag - DEAD) / (1 - DEAD)) / mag;
-      yaw -= sx * f * opt.stickYawSpeed * dt;
-      pitch = clamp(pitch + sy * f * opt.stickPitchSpeed * dt, -80, 80);
+      if (!(tilt && hands.R)){                                       // 움직임으로 조준하는 동안에는 스틱을 건드려도 조준이 밀리지 않음
+        yaw -= sx * f * opt.stickYawSpeed * dt;
+        pitch = clamp(pitch + sy * f * opt.stickPitchSpeed * dt, -80, 80);
+      }
       if (sx > .5) keys.add('RIGHT'); if (sx < -.5) keys.add('LEFT');
       if (sy > .5) keys.add('UP');    if (sy < -.5) keys.add('DOWN');
     }
@@ -263,10 +272,10 @@
   }
 
   window.JoyCon = {
-    poll, version: 5,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
+    poll, version: 6,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
     canMotion: !!hid,
-    solo(on){                              // 게임을 켜고 끌 때 부름
-      solo = on; if (!on) return;
+    solo(on, byTilt){                      // 게임을 켜고 끌 때 부름. byTilt: 움직임으로만 조준
+      solo = on; tilt = !!(on && byTilt); if (!on) return;
       left = false;
       if (active && active.left) active = [...pads.values()].find(s => !s.left) || null;
     },

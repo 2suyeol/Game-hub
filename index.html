@@ -154,8 +154,10 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #exitRing{position:absolute;right:28px;top:28px;width:88px;height:88px;border-radius:50%;z-index:4;display:none;place-items:center;
   --p:0;background:conic-gradient(var(--lantern) calc(var(--p) * 1turn), rgba(255,255,255,.18) 0)}
 #exitRing span{width:70px;height:70px;border-radius:50%;background:var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:19px}
-#lost{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--coral);color:#fff;padding:12px 24px;
-  border-radius:999px;font-size:18px;z-index:4;white-space:nowrap}
+#lost{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--coral);color:#fff;padding:.7em 1.4em;
+  border-radius:999px;font-size:max(18px,calc(2.1*var(--u)));z-index:4;white-space:nowrap}
+#lost button{font:inherit;margin-left:.8em;padding:.35em 1em;border:0;border-radius:99px;color:var(--black);background:var(--lantern);cursor:pointer}
+#lost button+button{color:#fff;background:rgba(0,0,0,.28)}
 
 #toast{position:fixed;left:calc(4*var(--u));top:calc(10.5*var(--u));background:rgba(26,12,16,.92);color:var(--paper);
   padding:calc(1.2*var(--u)) calc(2.4*var(--u));border-radius:999px;font-size:calc(2.1*var(--u));z-index:10;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
@@ -170,19 +172,19 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=5"></script>
-<script src="joycon.js?v=5"></script>
-<script src="joy-check.js?v=5"></script>
-<script src="pad-form.js?v=5"></script>
-<script src="records.js?v=5"></script>
-<script src="record-room.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="joycon.js?v=6"></script>
+<script src="joy-check.js?v=6"></script>
+<script src="pad-form.js?v=6"></script>
+<script src="records.js?v=6"></script>
+<script src="record-room.js?v=6"></script>
 </head>
 <body>
 
 <div id="home" class="waiting">
   <div id="bg" aria-hidden="true"><div id="table"></div><div class="felt"></div><div class="lamp"></div></div>
   <header>
-    <div class="status"><span class="dot" id="dot"></span><span id="statusText">준비 중</span><button class="hidBtn" id="hidTop" type="button" hidden>모션 연결</button></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">준비 중</span><button class="hidBtn" id="hidTop" type="button" hidden>오른쪽 연결</button></div>
     <div id="sign"><svg id="bulbs" aria-hidden="true"></svg><h1 id="brand">카지노</h1></div>
     <div class="when"><span id="date"></span><span id="clock">--:--</span></div>
   </header>
@@ -205,7 +207,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
       <li>조이콘 옆면의 작은 동기화 버튼을 길게 눌러 연결합니다.</li>
       <li>아래 버튼을 눌러 조이콘을 고르면 모션 조준이 켜집니다.</li>
     </ol>
-    <button class="hidBtn" id="hidJoin" type="button">조이콘 모션 연결</button>
+    <button class="hidBtn" id="hidJoin" type="button">오른쪽 조이콘 연결</button>
     <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.</p>
     <p><button class="lnk" id="joyHelp" type="button">조이콘 점검 (J)</button></p>
     <button class="hidBtn alt" id="noJoy" type="button">조이콘 없이 노트북으로 하기 (Enter)</button>
@@ -365,12 +367,12 @@ function move(dx, dy){
 }
 
 /* ---------- 조이콘 연결 ---------- */
-let bypass = false;
+let bypass = false, stickAim = false;     // stickAim: 이번 게임은 움직임 대신 스틱으로 조준
 function setStatus(){
   const on = joy.connected, { L, R } = joy.hands, both = !!(L && R);
   $('#dot').classList.toggle('on', on);
   $('#statusText').textContent = !on ? '조이콘을 기다리는 중' : both ? '조이콘 2개 연결됨' : joy.motion ? `${L ? '왼쪽' : '오른쪽'} 조이콘 연결됨` : '컨트롤러 연결됨 · 스틱 조준';
-  $('#hidTop').textContent = !joy.motion ? '모션 연결' : L ? '오른쪽 연결' : '하나 더 연결';      // 오른쪽은 모든 게임에, 왼쪽은 비트 슬래셔에 필요함
+  $('#hidTop').textContent = R ? '왼쪽 연결' : '오른쪽 연결';           // 오른쪽은 모든 게임에, 왼쪽은 비트 슬래셔에 필요함
   $('#hidTop').hidden = both || !JoyCon.canMotion;
   const home = $('#home'), gate = !on && !bypass, was = home.classList.contains('waiting');
   $('#join').hidden = !gate;
@@ -381,10 +383,23 @@ function setStatus(){
     if (games.length) select(sel);
   }
 }
-function lostBanner(show){
-  const el = $('#lost');
-  el.textContent = joy.connected ? '오른쪽 조이콘이 꺼져 있습니다. 오른쪽 조이콘의 버튼을 눌러 깨워주세요' : '조이콘 연결이 끊겼습니다. 아무 버튼이나 눌러 깨워주세요';
-  el.hidden = !show || !current;
+/* 게임 중에 조이콘을 쓸 수 없을 때 위에 뜨는 알림. 매 프레임 부르고, 내용이 바뀔 때만 고침 */
+let lostKey = '';
+function showLost(){
+  const tilt = current && current.pad === 'motion' && !stickAim, link = joy.links.R;
+  const key = !current || joy.ready || bypass && !joy.connected ? '' : !joy.connected ? 'gone' : tilt ? 'R' + link : 'off';
+  if (key === lostKey) return;
+  lostKey = key;
+  const el = $('#lost'), add = (text, go) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = go; el.append(b); };
+  el.textContent = {
+    gone: '조이콘 연결이 끊겼습니다. 아무 버튼이나 눌러 깨워주세요',
+    R: '오른쪽 조이콘의 움직임이 연결되지 않았습니다', Rwait: '오른쪽 조이콘의 움직임을 켜는 중입니다',
+    Rfail: '오른쪽 조이콘을 열지 못했습니다. 스팀처럼 조이콘을 쓰는 프로그램을 꺼주세요',
+    Rstuck: '오른쪽 조이콘 옆면의 동기화 버튼을 눌러 껐다가 다시 켜주세요'
+  }[key] || '오른쪽 조이콘이 꺼져 있습니다. 오른쪽 조이콘의 버튼을 눌러 깨워주세요';
+  if (key === 'R' && JoyCon.canMotion) add('연결하기', () => connectMotion('R'));
+  if (['R', 'Rfail', 'Rstuck'].includes(key)) add('스틱으로 하기', () => { stickAim = true; JoyCon.solo(true); frame.focus(); });
+  el.hidden = !key;
 }
 const SIDE = { L: '왼쪽', R: '오른쪽' };
 /* 방금 고른 조이콘. 고른 것만으로는 아직 쓸 수 없으므로, 움직임 신호가 들어온 뒤에 연결됐다고 알림 */
@@ -399,16 +414,16 @@ function tellPicked(){
     picked.delete(h);
   }
 }
-/* side: 고를 쪽. 안 적으면 아직 연결하지 않은 쪽 */
+/* side: 고를 쪽. 안 적으면 오른쪽, 오른쪽이 있으면 왼쪽 */
 async function connectMotion(side, all){
   if (!JoyCon.canMotion){ toast('이 브라우저에서는 조이콘을 연결할 수 없습니다. 크롬이나 엣지로 열어주세요', 6000); return; }
-  const want = side || (JoyCon.has('L') !== JoyCon.has('R') ? (JoyCon.has('L') ? 'R' : 'L') : '');
+  const want = side || (JoyCon.has('R') ? 'L' : 'R');       // 모든 게임에 쓰는 오른쪽부터
   try{
     const got = await JoyCon.request(want, all); JoyCheck.note = got && got.length > 1 ? got : '';
     if (got === 'L' || got === 'R') picked.add(got);
     else toast(got === 'blocked' ? '브라우저가 조이콘 고르는 창을 막았습니다. 주소창 왼쪽의 사이트 설정에서 HID 기기를 허용해 주세요'
       : got === 'other' ? '조이콘이 아닌 기기입니다. Joy-Con (L)이나 Joy-Con (R)을 골라주세요'
-      : `목록에 ${want ? SIDE[want] + ' ' : ''}조이콘이 없으면 노트북 블루투스부터 연결하세요`, 6000);
+      : `목록에 ${SIDE[want]} 조이콘이 없으면 노트북 블루투스부터 연결하세요`, 6000);
   }catch(e){ JoyCheck.note = `${e.name}: ${e.message}`; toast('조이콘 고르는 창을 열지 못했습니다. 다시 눌러주세요', 4000); }
   finally{ if (current && !JoyCheck.isOpen) frame.focus(); }
 }
@@ -426,11 +441,11 @@ function readJoy(now){
   if (joy.connected !== before.connected || joy.motion !== before.motion || ['L', 'R'].some(h => !joy.hands[h] !== !before.hands[h])) setStatus();
   if (joy.ready !== before.ready){          // 오른쪽만 쓰는 게임에서는 왼쪽이 켜져 있어도 오른쪽이 꺼지면 끊긴 것
     if (joy.ready) bypass = false;
-    lostBanner(!joy.ready);
     toGame({ type: 'controller', connected: joy.ready });
     toast(joy.ready ? '조이콘이 연결됐습니다' : '조이콘 연결이 끊겼습니다');
   }
   if (picked.size) tellPicked();
+  showLost();
   for (const k of held) if (!joy.keys.has(k)) onButton(k, false);
   for (const k of joy.keys){
     lastActivity = now;
@@ -443,7 +458,7 @@ function readJoy(now){
   if (current && current.hold === 'side' && joy.side) toGame(Object.assign({ type: 'side' }, joy.side));
 }
 /* 비트 슬래셔처럼 두 개를 쓰는 게임이 아니면 게임을 하는 동안 왼쪽 조이콘은 읽지 않음 */
-function useRightOnly(on){ JoyCon.solo(on); joy = JoyCon.poll(0); }
+function useRightOnly(on){ stickAim = false; JoyCon.solo(on, current && current.pad === 'motion'); joy = JoyCon.poll(0); }
 /* 양손에 하나씩 쥐는 게임: 조준 대신 두 조이콘의 방향과 빠르기를 따로 보냄 */
 function sendHands(now){
   const { L, R } = joy.hands;
@@ -568,7 +583,7 @@ async function launch(g){
     ? 'camera; microphone; autoplay; fullscreen'
     : 'autoplay; fullscreen; gamepad');
   applyPad();
-  lostBanner(!joy.ready && !bypass);
+  showLost();
   toast(bypass ? 'Esc를 길게 누르면 홈으로 돌아갑니다' : '+ 버튼을 길게 누르면 홈으로 돌아갑니다', 3500);
   if (frame.getAttribute('src')) frame.src = 'about:blank';
   const id = ++launchId, path = await freshPath(g.path);
@@ -589,7 +604,7 @@ function exitGame(msg){
   toGame({ type: 'exit' });                     // 게임이 카메라·소리를 정리할 기회
   current = null; padOverride = null; homeHeld = false; useRightOnly(false);
   cursor.style.display = 'none'; ring.style.display = 'none';
-  hideLoading(); lostBanner(false);
+  hideLoading(); showLost();
   $('#home').hidden = false;
   select(sel);
   setTimeout(() => {
