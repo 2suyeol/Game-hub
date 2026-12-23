@@ -16,7 +16,7 @@
 (function(){
   const KEY = 'hub-scores';
   // 학번 규칙: 자리마다 고를 수 있는 숫자. 하나뿐인 자리는 저절로 채워짐. 여기만 고치면 모든 게임에 적용됨
-  const SID = ['123', '0', '8', '012', '0123456789'];        // 마지막 두 자리는 번호: 01~29 (00번은 없음)
+  const SID = ['123', '0', '8', '0123', '0123456789'];       // 마지막 두 자리는 번호: 01~39 (00번은 없음)
   // 게임마다 따로 저장하던 때의 기록. 읽지는 않고, 비울 때 함께 지움
   const OLD = { fruit: 'smcln-fruit-records', rhythm: 'beatslasher_rank', timer: 'timer_rank', joker: 'joker_rank', voidlane: 'voidlane_fest_rank' };
   let raw = null, list = [], made = {};
