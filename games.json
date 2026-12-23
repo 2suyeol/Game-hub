@@ -2,13 +2,14 @@
   {
     "id": "joker",
     "title": "조커 룰렛",
-    "desc": "딜러와 카드를 번갈아 뒤집는 카지노 심리전. 조커는 딜러에게, 금화는 나에게.",
+    "desc": "조커는 딜러에게 넘기고, 금화는 내가 챙기세요.",
     "path": "games/joker/index.html",
     "input": "controller",
     "mode": "sdk",
     "pad": "dpad",
+    "icon": "games/joker/card.svg",
+    "card": "JOKER",
     "emoji": "🃏",
-    "color": "#C8324F",
     "padHint": "스틱 위·아래로 고르고 A로 뒤집습니다."
   },
   {
@@ -19,45 +20,44 @@
     "input": "controller",
     "mode": "sdk",
     "pad": "motion",
+    "icon": "games/fruit/card.svg",
     "emoji": "🍉",
-    "color": "#F25F5C",
     "padHint": "화면 가운데를 겨누고 X를 누르세요."
   },
   {
     "id": "rhythm",
     "title": "비트 슬래셔",
-    "desc": "날아오는 큐브를 화살표 방향대로 베세요. 카메라가 몸의 움직임을 읽습니다.",
+    "desc": "날아오는 큐브를 화살표 방향대로 베세요.",
     "path": "games/rhythm/index.html",
     "input": "camera",
     "mode": "sdk",
     "pad": "camera",
+    "icon": "games/rhythm/card.svg",
     "emoji": "⚔️",
-    "color": "#FF2D95",
     "padHint": "카메라에서 2~3m 떨어져 서세요. A를 누르면 시작합니다."
   },
   {
     "id": "orbit",
     "title": "오빗 디펜스",
-    "desc": "조이콘으로 조준해 태양계를 순항하는 함대를 60초 동안 지키세요. 3D 우주 방어전입니다.",
+    "desc": "적을 겨눠 60초 동안 함대를 지키세요.",
     "path": "games/orbit/index.html",
     "input": "controller",
     "mode": "sdk",
     "pad": "motion",
+    "icon": "games/orbit/card.svg",
     "emoji": "🚀",
-    "color": "#8BE36A",
-    "padHint": "화면 가운데를 겨누고 X를 누르세요.",
-    "laptop": true
+    "padHint": "화면 가운데를 겨누고 X를 누르세요."
   },
   {
     "id": "voidlane",
     "title": "공허항로",
-    "desc": "탄막을 피하고 결정을 모아 기체를 키우세요. 세 스테이지의 보스를 차례로 격파하는 슈팅입니다.",
+    "desc": "탄을 피하면서 보스 셋을 쓰러뜨리세요.",
     "path": "games/voidlane/index.html",
     "input": "controller",
     "mode": "sdk",
     "pad": "dpad",
+    "icon": "games/voidlane/card.svg",
     "emoji": "🛸",
-    "color": "#3FD8FF",
     "padHint": "조이콘을 가로로 눕혀 쥐세요."
   },
   {
@@ -68,8 +68,8 @@
     "input": "controller",
     "mode": "sdk",
     "pad": "dpad",
+    "icon": "games/timer/card.svg",
     "emoji": "⏱️",
-    "color": "#FFC857",
     "padHint": "A 버튼 하나로 합니다."
   }
 ]

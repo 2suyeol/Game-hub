@@ -1,6 +1,6 @@
 // 통합 사이트 설정. 여기 값만 바꾸면 됩니다.
 window.HUB_CONFIG = {
-  title: '동아리 게임 센터',
+  title: '동아리 카지노',
 
   // 조준 감도: 좌우/상하로 몇 도 돌리면 화면 끝까지 가는지
   aim: { yawDeg: 40, pitchDeg: 26, smooth: 0.6 },

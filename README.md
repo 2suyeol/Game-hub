@@ -1,6 +1,6 @@
-# 동아리 게임 센터
+# 동아리 카지노
 
-노트북 화면에 게임 아이콘이 뜨고, 조이콘을 연결해서 게임을 골라 하는 통합 사이트입니다.
+카지노 테이블 위에 게임이 트럼프 카드로 펼쳐지고, 조이콘으로 한 장을 골라 하는 통합 사이트입니다.
 
 ## 파일 구성
 
@@ -9,8 +9,8 @@ game-hub/
 ├── index.html        노트북 화면 (홈 화면 + 게임 실행 + 입력칸)
 ├── joycon.js         조이콘 읽기 (버튼, 스틱, 모션)
 ├── pad-form.js       학번 입력용 화면 자판
-├── config.js         제목, 조준 감도, 조이콘 설정
-├── games.json        게임 목록. 여기에 추가하면 아이콘이 생깁니다
+├── config.js         간판 제목, 조준 감도, 조이콘 설정
+├── games.json        게임 목록. 여기에 추가하면 카드가 한 장 늘어납니다
 ├── hub-sdk.js        모든 게임이 불러오는 공용 스크립트
 ├── joy-guide.js      연습 때 조이콘을 누르고 움직이는 법을 보여주는 그림
 └── games/
@@ -95,7 +95,7 @@ open -na "Google Chrome" --args --kiosk --autoplay-policy=no-user-gesture-requir
   "mode": "sdk",
   "pad": "dpad",
   "emoji": "🐍",
-  "color": "#6FD6C1",
+  "icon": "games/snake/card.svg",
   "padHint": "스틱으로 움직이세요"
 }
 ```
@@ -105,8 +105,9 @@ open -na "Google Chrome" --args --kiosk --autoplay-policy=no-user-gesture-requir
 | `input` | `controller` (조이콘으로 조작) 또는 `camera` (카메라로 조작) |
 | `mode` | `sdk` (hub-sdk.js로 입력을 받는 게임) 또는 `compat` (마우스·키보드 게임을 그대로 넣을 때) |
 | `pad` | 조작 방식. `motion` (조준+A/B), `dpad` (방향+A/B), `camera` (A/B만) |
-| `laptop` | `true`면 홈 화면에 마우스로도 할 수 있다고 표시합니다 (선택) |
-| `icon` | 아이콘 이미지 경로 (선택). 없으면 `emoji`와 `color`로 그려집니다 |
+| `desc` | 카드를 골랐을 때 아래에 크게 나오는 설명. 한 줄에 들어가게 짧게 씁니다 |
+| `icon` | 카드 가운데 그림 경로 (선택). 배경이 투명한 정사각형 그림이 좋습니다. 없으면 `emoji`가 들어갑니다 |
+| `card` | 숫자와 무늬 대신 카드 왼쪽 위에 세로로 쓸 영어 낱말 (선택). 예: `"JOKER"`. 없으면 A, K, Q… 순서로 붙습니다 |
 | `map` | `compat` 게임에서 조이콘 버튼을 어떤 키로 바꿀지. 예: `{"A": "Space", "B": "Escape"}`. `"click"`은 마우스 클릭 |
 
 ## 게임에서 쓰는 SDK
