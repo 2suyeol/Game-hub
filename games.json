@@ -1,5 +1,17 @@
 [
   {
+    "id": "joker",
+    "title": "조커 룰렛",
+    "desc": "딜러와 카드를 번갈아 뒤집는 카지노 심리전. 조커는 딜러에게, 금화는 나에게.",
+    "path": "games/joker/index.html",
+    "input": "controller",
+    "mode": "sdk",
+    "pad": "dpad",
+    "emoji": "🃏",
+    "color": "#C8324F",
+    "padHint": "스틱 위·아래로 고르고 A로 뒤집습니다."
+  },
+  {
     "id": "fruit",
     "title": "과일 자르기",
     "desc": "조이콘을 칼처럼 휘둘러 과일을 자르세요. 폭탄은 피하고요.",
