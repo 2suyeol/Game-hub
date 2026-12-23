@@ -43,14 +43,14 @@
      크롬도 같은 조이콘을 게임패드로 읽으려고 따로 명령을 보내는데, 그때 움직임 센서를 끔 → 꺼진 것이 보이면 바로 다시 켬 */
   const hid = navigator.hid;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  let packet = 0, listed = !hid;                                     // listed: 허용해 둔 조이콘이 있는지 확인했는지
+  let listed = !hid;                                     // listed: 허용해 둔 조이콘이 있는지 확인했는지
   // 호환 조이콘은 번호가 다르기도 해서 이름도 봄. 조이콘이 아니면 ''
   const sideOf = dev => dev.productId === LEFT ? 'L' : dev.productId === RIGHT ? 'R' : ((dev.productName || '').match(/joy-?con.*\b([lr])\b/i) || ['', ''])[1].toUpperCase();
   function add(dev, as){                                             // as: 어느 쪽인지 알 수 없는 기기를 이쪽으로 씀
     const side = sideOf(dev) || as, now = performance.now(); if (side !== 'L' && side !== 'R') return '';
     let st = pads.get(dev);
     if (!st){
-      pads.set(dev, st = { left: side === 'L', at: -1e9, any: -1e9, imuAt: -1e9, zeroAt: -1e9, keys: new Set(), sx: 0, sy: 0, full: 0, len: 0,
+      pads.set(dev, st = { left: side === 'L', at: -1e9, any: -1e9, imuAt: -1e9, zeroAt: -1e9, keys: new Set(), sx: 0, sy: 0, full: 0, len: 0, packet: 0,
                            up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null });
       dev.addEventListener('inputreport', e => { if (pads.get(dev) === st) onInput(st, e.reportId, e.data); });
     }
@@ -69,7 +69,7 @@
   async function ask(dev, st, sub, arg){                             // 답이 오면 true. 처음에는 짧게, 되풀이할수록 오래 기다림
     const answer = new Promise(r => { st.asked = sub; st.answer = r; });
     // 앞 8바이트는 진동 없음을 뜻하는 기본값
-    const sent = dev.sendReport(1, new Uint8Array([packet++ & 15, 0, 1, 64, 64, 0, 1, 64, 64, sub, arg]));
+    const sent = dev.sendReport(1, new Uint8Array([st.packet++ & 15, 0, 1, 64, 64, 0, 1, 64, 64, sub, arg]));
     const ok = await Promise.race([sent.then(() => answer), wait([500, 800][st.last === sub ? st.tries : 0] || 1500)]);
     st.asked = 0; return !!ok;
   }
@@ -272,7 +272,7 @@
   }
 
   window.JoyCon = {
-    poll, version: 6,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
+    poll, version: 7,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
     canMotion: !!hid,
     solo(on, byTilt){                      // 게임을 켜고 끌 때 부름. byTilt: 움직임으로만 조준
       solo = on; tilt = !!(on && byTilt); if (!on) return;

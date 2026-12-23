@@ -568,7 +568,10 @@ async function prepareGame(){ mine=null;
 
   const a=getCtx();
   await Promise.race([a.resume(), new Promise(r=>setTimeout(r,400))]);
-  if(a.state!=='running'){ st.className='status warn'; st.textContent='소리가 막혀 있습니다. 화면을 한 번 클릭하거나 크롬을 자동재생 허용 옵션으로 실행하세요.'; }
+  if(a.state!=='running'){                               // 큐브는 음악 시각에 맞춰 나오므로 소리가 막혀 있으면 시작할 수 없음
+    st.className='status err'; st.textContent='마우스로 화면을 한 번 클릭한 뒤 A를 눌러 주세요. 크롬은 클릭하기 전에는 소리를 막아요.';
+    btn.disabled=false; return;
+  }
   const rec = currentSong();
   let times;
   if(!rec){
@@ -992,6 +995,7 @@ $('rows').addEventListener('click', e => {
   b ? changeRow(+b.dataset.d) : drawRows();
 });
 $('unlock').addEventListener('click', toggleLock);
+addEventListener('pointerdown', () => { if(S.screen==='menu' && S.actx && S.actx.state!=='running') S.actx.resume().then(() => showCons(true)); });
 $('joyHelp').addEventListener('click', () => { $('joyHelp').blur(); Hub.check(); });
 $('pinBox').addEventListener('submit', e => e.preventDefault());
 $('pin').addEventListener('input', () => {
