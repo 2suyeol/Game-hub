@@ -94,9 +94,11 @@
   /* ---------- 화면 상태. game.js가 값을 바꾸면 그대로 그려짐 ---------- */
   const V = {
     S: null, stage: 0, focus: null, look: 0, face: 'idle', lean: 0, rise: 1, cracks: 0, dark: 0, shake: 0, flash: null, mood: 0, joy: 0,
-    fan: [], hero: null, handL: { x: 170, y: 138 }, handR: { x: 310, y: 138 }, deckN: 0, sparks: [], burn: 0,
+    fan: [], hero: null, handL: { x: 170, y: 138 }, handR: { x: 310, y: 138 }, deckN: 0, sparks: [],
     // 맞는 장면 (attacks.js): act 지금 움직이는 것, kick 딜러가 밀려나는 정도, mess 가면의 자국, screen 내 화면의 자국, ghost 아직 안 맞아서 남아 보이는 하트
-    act: null, kick: null, mess: null, screen: null, ghost: { me: 0, dl: 0 }, head: { x: 240, y: 74 }
+    act: null, kick: null, mess: null, screen: null, ghost: { me: 0, dl: 0 }, head: { x: 240, y: 74 },
+    // 아이템 (items.js): cuff 딜러가 수갑을 찬 상태, tug 수갑을 풀려고 버둥거림, hold 빨간 칩이 아직 날아가는 쪽, pop 방금 되찾은 하트
+    cuff: false, tug: false, hold: null, pop: null
   };
 
   function bust(t){
@@ -183,14 +185,15 @@
     // 카드 더미
     if (V.deckN){ quad(DECK[0] + .02, DECK[1] + .03, .1, .13, 'rgba(0,0,0,.45)');
       for (let i = 0; i < V.deckN; i++){ const [x, y] = T(...DECK); c.save(); c.translate(0, -i * 2.4); quad(DECK[0], DECK[1], .1, .13, '#d9cba8'); quad(DECK[0], DECK[1] - .012, .092, .115, i === V.deckN - 1 ? '#7a1b40' : '#5a1230'); if (i === V.deckN - 1){ c.fillStyle = '#e0a52e'; c.beginPath(); c.ellipse(x, y - 1, 6, 4, 0, 0, TAU); c.fill(); } c.restore(); } }
+    if (V.S && V.deckN && (V.S.me.power && V.hold !== 'me' || V.S.dl.power && V.hold !== 'dl')){ const [x, y] = T(...DECK); ItemShow.aura(c, x, y, performance.now() / 1000); }
   }
   function plaque(P, who){
-    if (!P) return; const [x, y] = heartPos(who, 0), x0 = x - 12, n = P.max * 17 + (P.power ? 24 : 8), hp = P.hp + V.ghost[who];
+    if (!P) return; const [x, y] = heartPos(who, 0), x0 = x - 12, red = P.power && V.hold !== who, n = P.max * 17 + (red ? 24 : 8), hp = P.hp + V.ghost[who];
     c.fillStyle = 'rgba(8,5,10,.78)'; box(c, x0, y - 12, n, 24, 4); c.fill(); c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.stroke();
-    for (let i = 0; i < P.max; i++) sprite(i < hp ? 'heart' : 'lost', x + i * 17, y, 1.75);
-    if (P.power) sprite('red', x + P.max * 17 - 1, y, 1.4 + Math.sin(performance.now() / 120) * .12);      // 빨간 칩을 걸어 둔 상태
+    const p = V.pop && V.pop.who === who ? (performance.now() - V.pop.t0) / 420 : 1; if (p >= 1 && V.pop && V.pop.who === who) V.pop = null;
+    for (let i = 0; i < P.max; i++) sprite(i < hp ? 'heart' : 'lost', x + i * 17, y, 1.75 + (p < 1 && i === V.pop.i ? 1.7 * (1 - p) ** 2 : 0));
+    if (red) sprite('red', x + P.max * 17 - 1, y, 1.4 + Math.sin(performance.now() / 120) * .12);      // 빨간 칩을 걸어 둔 상태
   }
-  function chain(a, b){ c.strokeStyle = '#c9ccd4'; c.lineWidth = 2.4; c.setLineDash([4, 2]); c.beginPath(); c.moveTo(a.x + 8, a.y); c.quadraticCurveTo((a.x + b.x) / 2, a.y + 16, b.x - 8, b.y); c.stroke(); c.setLineDash([]); }
 
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - .5) * 20);
   let last = 0;
@@ -204,11 +207,10 @@
     if (S){
       S.me.items.forEach((it, i) => { const [x, y] = itemPos('me', i), on = V.focus === i; c.fillStyle = on ? 'rgba(255,214,110,.4)' : 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(x, y + 11, on ? 19 : 13, on ? 6 : 4, 0, 0, TAU); c.fill(); sprite(it, x, y - (on ? 9 : 0), on ? 2.6 : 1.9); });
     }
-    if (V.rise > .02){ glove(V.handL, 1); glove(V.handR, -1); if (S && S.dl.skip) chain(V.handL, V.handR); }
+    if (V.rise > .02){ const j = V.tug ? Math.sin(ms / 28) * 4 : 0, A = { ...V.handL, x: V.handL.x + j }, B = { ...V.handR, x: V.handR.x - j }; glove(A, 1); glove(B, -1); if (V.cuff) ItemShow.worn(c, A, B); }
     for (const f of V.fan) drawCard(f.x, f.y, f.k, f.flip, f.joker, f.rot || 0);
     const h = V.hero;
-    if (h){ drawCard(h.x, h.y, h.k, h.flip, h.joker, h.rot || 0, h.flip > .5 ? 14 : 0);
-      if (V.burn > 0) for (let i = 0; i < 16; i++){ const a = ((i * 37) % 60 - 30) * h.k, q = (t * 1.6 + i * .13) % 1; c.fillStyle = ['#ffe07a', '#ff8a2a', '#d8274f'][i % 3]; c.globalAlpha = (1 - q) * V.burn; c.beginPath(); c.arc(h.x + a, h.y + 40 * h.k - q * 90 * h.k, (1 - q) * 9 * h.k + 1, 0, TAU); c.fill(); c.globalAlpha = 1; } }
+    if (h) drawCard(h.x, h.y, h.k, h.flip, h.joker, h.rot || 0, h.flip > .5 ? 14 : 0);
     if (V.act){ const q = ms - V.act.t0; V.act.A.draw(c, q, { ...V.act.E, t }); c.globalAlpha = 1; }
     if (V.mess && (V.mess.a -= dt * .3) <= 0) V.mess = null;
     for (let i = V.sparks.length - 1; i >= 0; i--){ const p = V.sparks[i]; p.life -= dt; if (p.life <= 0){ V.sparks.splice(i, 1); continue; } p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.fillStyle = p.color; c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }

@@ -197,5 +197,5 @@
     if (!bag.length){ bag = Object.keys(LIST).sort(() => Math.random() - .5); if (bag[0] === last) bag.push(bag.shift()); }
     return last = bag.shift();
   }
-  window.Attacks = { LIST, MESS, SCREEN, next };
+  window.Attacks = { LIST, MESS, SCREEN, next, kit: { TAU, clamp, at, mix, out, inn, back, circle, line } };      // kit은 items.js도 씀
 })();
