@@ -31,6 +31,9 @@ h1{font-weight:400;font-size:13vmin;line-height:1.1}
 #list div{display:flex;gap:1em;padding:.32em .7em;border-radius:.5em}
 #list div span:nth-child(2){flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #list div.me{background:var(--ink);color:var(--lamp)}
+/* 시범에서 누르는 순간을 보여주는 A 버튼 */
+#key{width:13vmin;height:13vmin;line-height:13vmin;border-radius:50%;background:var(--ink);color:var(--lamp);font-size:7vmin;box-shadow:0 1.4vmin 0 #0006;transition:transform .08s,box-shadow .08s}
+#key.press{transform:translateY(1.2vmin) scale(.94);box-shadow:0 0 0 1.4vmin #D8403D66;background:var(--coral);color:#fff}
 #foot{font-size:3.8vmin;min-height:5vmin}
 #foot b{font-weight:400;display:inline-block;background:var(--fg);color:var(--lamp);border-radius:.4em;padding:.05em .5em;margin-right:.3em}
 body.dark #foot b{color:#0b0e16}
@@ -44,6 +47,7 @@ body.dark #foot b{color:#0b0e16}
   <div id="num" hidden></div>
   <div id="gain" hidden></div>
   <p id="sub"></p>
+  <div id="key" hidden>A</div>
   <div id="list" hidden></div>
 </main>
 <div id="foot"></div>
@@ -100,8 +104,8 @@ function view({ title = '', sub = '', num = null, small = false, gain = '', dark
   $('title').textContent = title; $('title').hidden = !title;
   $('sub').textContent = sub; $('sub').hidden = !sub;
   $('gain').textContent = gain; $('gain').hidden = !gain;
-  $('list').hidden = true; setNum(num, small);
-  const playing = ['ready', 'run', 'judge'].includes(scene);
+  $('list').hidden = true; $('key').hidden = scene !== 'demo'; setNum(num, small);
+  const playing = ['demo', 'ready', 'run', 'judge'].includes(scene);
   $('round').textContent = !playing ? '' : practice ? `연습 ${idx + 1} / ${PRACTICE.length}` : `${idx + 1}라운드`;
   $('total').textContent = !playing ? '' : practice ? 'B로 건너뛰기' : `${total.toLocaleString()}점`;
   $('dots').innerHTML = playing && !practice ? ROUNDS.map((_, i) => `<i class="${i < idx ? 'done' : i === idx ? 'now' : ''}"></i>`).join('') : '';
@@ -125,6 +129,20 @@ function menu(){
   view({ title: '딱 맞춰 초', sub: '목표 시간에 딱 맞춰 멈추세요.\n라운드가 갈수록 숫자를 믿을 수 없게 됩니다.' });
   drawRank(); foot('A', '시작');
   Hub.setPad('dpad');   // 안내는 이 게임 화면에 있으므로 비움
+}
+/* 연습 전에 보여주는 시범: 누르기 → 3초까지 가기 → 딱 맞춰 누르기 */
+let demoStep = 0;
+function demo(){
+  go('demo'); demoStep = 0;
+  view({ title: '시범 · 먼저 보세요', num: '3.00', small: true, sub: '목표는 3초예요. A를 누르면 시계가 출발합니다.' });
+  foot('A', '시범 넘기기');
+}
+function demoTick(now){
+  const e = (now - since) / 1000, hit = (e > 2 && e < 2.35) || (e > 5 && e < 5.35);
+  $('key').classList.toggle('press', hit);
+  if (demoStep === 0 && e > 2){ demoStep = 1; beep(660); view({ title: '시범 · 먼저 보세요', num: '0.00', sub: '숫자가 3.00이 되는 순간을 노려요.' }); }
+  if (demoStep === 1){ setNum(fmt(Math.min(3, e - 2))); if (e >= 5){ demoStep = 2; beep(784); view({ title: '이때 A를 다시 눌러요!', num: '3.00', sub: '목표에 가까울수록 점수가 높아요. 이제 해보세요!' }); } }
+  if (demoStep === 2 && e > 7.4) ready();
 }
 function ready(){
   go('ready'); const r = rounds()[idx];
@@ -200,7 +218,8 @@ function rank(){
 function press(){
   const now = performance.now();
   if (now - since < (scene === 'run' ? 250 : 400)) return;   // 연달아 눌려 화면이 넘어가는 것을 막음
-  if (scene === 'menu'){ practice = true; idx = total = perfects = 0; beep(520); ready(); }
+  if (scene === 'menu'){ practice = true; idx = total = perfects = 0; beep(520); demo(); }
+  else if (scene === 'demo') ready();
   else if (scene === 'ready') run(now);
   else if (scene === 'run') stop(now, false);
   else if (scene === 'judge' && practice){
@@ -209,7 +228,7 @@ function press(){
   else if (scene === 'judge'){ if (++idx < ROUNDS.length) ready(); else { idx = ROUNDS.length - 1; finish(); } }
   else if (scene === 'rank') menu();
 }
-function skip(){ if (practice && ['ready', 'run', 'judge'].includes(scene)) startReal(); }
+function skip(){ if (practice && ['demo', 'ready', 'run', 'judge'].includes(scene)) startReal(); }
 Hub.on('button', b => { if (!b.down) return; if (b.key === 'A') press(); else if (b.key === 'B') skip(); });
 Hub.on('form', d => { if (scene === 'entry'){ save(d.values.sid); rank(); } });
 Hub.on('formSkip', () => { if (scene === 'entry') rank(); });
@@ -228,7 +247,7 @@ if (Hub.inHub){
 }
 
 (function loop(now){
-  if (scene === 'run') tick(performance.now());
+  if (scene === 'run') tick(performance.now()); else if (scene === 'demo') demoTick(performance.now());
   requestAnimationFrame(loop);
 })();
 menu();

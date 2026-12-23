@@ -138,6 +138,7 @@ header .hidBtn{font-size:16px;padding:7px 16px;border-radius:999px}
 #toast{position:fixed;left:50%;top:28px;transform:translateX(-50%);background:rgba(23,32,51,.9);color:var(--paper);
   padding:12px 24px;border-radius:999px;font-size:18px;z-index:10;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
+#stage:not([hidden]) ~ #toast{left:28px;top:auto;bottom:60px;transform:none}   /* 게임 중에는 게임 안내를 가리지 않게 왼쪽 아래로 */
 
 @media (max-width:900px){
   header{padding:28px 24px 0} main{padding:0 24px}

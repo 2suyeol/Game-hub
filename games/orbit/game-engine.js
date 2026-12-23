@@ -14,20 +14,22 @@
       this.reset();this.phase='countdown';this.controllerVersion=version;this.lastFireCount=count;this.lastFiring=firing;
       if(this.needTutorial){this.phase='playing';this.tutorialStep(0);}
     }
-    /* 튜토리얼: 0 겨누기(자동 사격) → 1 두꺼운 적을 A로 연사 → 2 다가오는 적 막기 → 끝나면 실전 카운트다운 */
-    tutorialStep(step){
+    /* 튜토리얼: 0 겨누기(자동 사격) → 1 두꺼운 적을 A로 연사 → 2 다가오는 적 막기 → 끝나면 실전 카운트다운.
+       단계마다 먼저 시범(demo)을 보여주고 따라 하게 함. 시범의 조준은 화면 쪽(hub-display.js)이 움직임 */
+    tutorialStep(step,demo=true){
       this.enemies=[];
       if(step>2){this.tut={step,done:1.8};return;}
-      this.tut={step,kills:0,goal:[3,2,3][step],missed:false};
+      this.tut={step,demo,t:0,stall:0,after:0,kills:0,goal:(demo?[2,1,1]:[3,2,3])[step],missed:false};
     }
     endTutorial(){this.needTutorial=false;this.start();}
     tutorialSpawn(aspect){
       const {step,kills,goal}=this.tut,alive=this.enemies.length;
+      if(kills>=goal)return;
       if(step===2?alive>0:alive>=goal-kills)return;
       const x=[[.3,.7,.5],[.35,.65],[.3,.7,.5]][step][(step===2?kills:this.enemies.length+kills)%goal];
       this.spawn(aspect);
       const enemy=this.enemies[this.enemies.length-1],depth=step===2?85:42,type=step===1?'guard':'fighter';
-      const origin=space.worldAt({x,y:.5-(x===.5?.1:0)},depth,aspect);
+      const origin=space.worldAt({x,y:.52},depth,aspect);
       Object.assign(enemy,{type,origin,position:{...origin},depth,startDepth:depth,destination:space.worldAt({x:.5+(x-.5)*.6,y:.55},space.IMPACT_DEPTH,aspect),
         speed:step===2?13:0,radius:type==='guard'?2.5:2.1,hp:type==='guard'?2:1,maxHp:type==='guard'?2:1});
     }
@@ -50,7 +52,7 @@
       if(!hit){this.combo=0;return;}
       this.hits++;hit.hp--;
       if(hit.hp>0){this.events.push({type:'hit',position:{...hit.position},radius:hit.radius});return;}
-      this.enemies=this.enemies.filter(e=>e.id!==hit.id);if(this.tut)this.tut.kills++;this.kills++;this.combo++;this.bestCombo=Math.max(this.bestCombo,this.combo);
+      this.enemies=this.enemies.filter(e=>e.id!==hit.id);if(this.tut){this.tut.kills++;this.tut.stall=0;}this.kills++;this.combo++;this.bestCombo=Math.max(this.bestCombo,this.combo);
       const multiplier=Math.min(4,1+Math.floor(this.combo/5)),points=hit.points*multiplier;
       this.score+=points;this.events.push({type:'kill',position:{...hit.position},radius:hit.radius,points,enemy:hit.type});
     }
@@ -76,7 +78,13 @@
       this.cooldown=Math.max(0,this.cooldown-dt);
       if(this.tut){
         if(this.tut.done){this.tut.done-=dt;if(this.tut.done<=0)this.endTutorial();return this.events;}
-        if(this.tut.kills>=this.tut.goal){this.tutorialStep(this.tut.step+1);return this.events;}
+        this.tut.t+=dt;this.tut.stall+=dt;
+        if(this.tut.kills>=this.tut.goal){
+          if((this.tut.after+=dt)<(this.tut.demo?1:.5))return this.events;
+          if(this.tut.demo)this.tutorialStep(this.tut.step,false);else this.tutorialStep(this.tut.step+1);
+          return this.events;
+        }
+        if(!this.tut.demo&&this.tut.stall>16){this.tutorialStep(this.tut.step);return this.events;}   // 오래 막히면 시범을 다시
         this.tutorialSpawn(input.aspect||16/9);
       }else{
         this.time=Math.max(0,this.time-dt);

@@ -7,13 +7,16 @@
   <div class="cockpit-vignette" aria-hidden="true"></div>
   <header class="toolbar">
     <strong class="brand">ORBIT<span>DEFENSE / 3D</span></strong>
-    <div class="hud" aria-label="게임 상태"><div><span>SCORE</span><b id="scoreValue">00000</b></div><div><span>TIME</span><b id="timeValue">60</b></div><div class="shield-stat"><span>BASE SHIELD</span><b id="livesValue" aria-label="방어력 5">●●●●●</b></div></div>
+    <div class="hud" aria-label="게임 상태"><div><span>점수</span><b id="scoreValue">00000</b></div><div><span>남은 시간</span><b id="timeValue">60</b></div><div class="shield-stat"><span>방어막</span><b id="livesValue" aria-label="방어력 5">●●●●●</b></div></div>
     <div class="actions"><button id="autoFire" aria-pressed="true">자동 사격 켜짐</button><button id="pauseGame" disabled>일시정지</button><button id="soundButton" aria-pressed="false">소리 켜기</button></div>
   </header>
   <div class="aim" id="aim" hidden aria-label="조이콘 조준점"><span></span></div>
-  <div class="tut-panel" id="tutPanel" role="status" hidden><span id="tutStep"></span><strong id="tutTitle"></strong><p id="tutText"></p><small id="tutSkip"></small></div>
+  <div class="lead" id="lead" hidden><span id="leadText"></span></div>
+  <div class="alert" id="alert" role="status" hidden></div>
+  <svg class="joy" id="joy" viewBox="-60 -110 120 200" aria-hidden="true" hidden><g id="joyBody"><rect x="-31" y="-86" width="62" height="16" rx="6" fill="#5a1a20"/><rect x="-31" y="-78" width="62" height="150" rx="24" fill="#e4485a" stroke="#ffb3bc" stroke-width="2"/><g id="joyX"><circle cy="-54" r="8"/><text y="-50">X</text></g><g id="joyA"><circle cx="16" cy="-38" r="8"/><text x="16" y="-34">A</text></g><g id="joyB"><circle cy="-22" r="8"/><text y="-18">B</text></g><g><circle cx="-16" cy="-38" r="8"/><text x="-16" y="-34">Y</text></g><circle cy="14" r="13" fill="#2a1216" stroke="#ffb3bc" stroke-width="2"/></g></svg>
+  <div class="tut-panel" id="tutPanel" role="status" hidden><em id="tutTag"></em><span id="tutStep"></span><strong id="tutTitle"></strong><p id="tutText"></p><small id="tutSkip"></small></div>
   <div class="combo-label" id="comboLabel" hidden></div>
-  <aside class="flight-readout" aria-label="전방 전투 정보"><span>VANGUARD / FLEET 01</span><strong id="targetReadout">전방 스캔 중</strong><small id="rangeReadout">함대 전진 · 반시계 순항</small></aside>
+  <aside class="flight-readout" aria-label="전방 전투 정보"><span>조준 상태</span><strong id="targetReadout">전방 스캔 중</strong><small id="rangeReadout">함대 전진 · 반시계 순항</small></aside>
   <aside class="solar-nav" aria-label="태양계 북쪽에서 내려다본 반시계 순항 지도">
     <svg viewBox="0 0 128 128" aria-hidden="true"><g class="nav-orbits" fill="none"><circle cx="64" cy="64" r="9"/><circle cx="64" cy="64" r="18"/><circle cx="64" cy="64" r="26"/><circle cx="64" cy="64" r="38"/><circle cx="64" cy="64" r="43"/></g><circle class="nav-route" cx="64" cy="64" r="50"/><circle cx="64" cy="64" r="4" fill="#ffd291"/>
       <g fill="#c5dae5"><circle id="map-mercury" r="1.6"/><circle id="map-venus" r="2"/><circle id="map-earth" r="2.2" fill="#69baff"/><circle id="map-mars" r="1.8" fill="#de9574"/><circle id="map-jupiter" r="3"/><circle id="map-saturn" r="2.8"/><circle id="map-uranus" r="2.2"/><circle id="map-neptune" r="2.2"/></g>
@@ -21,9 +24,10 @@
     </svg><div><span>SOLAR CRUISE / ↺ CCW</span><strong id="voyageReadout">태양계 순항 중</strong><small id="voyageProgress">항로 진행 0%</small><small>게임용 축척 · 북극 방향 기준</small></div>
   </aside>
   <section class="game-card" id="gameCard" aria-labelledby="gameTitle">
-    <span class="eyebrow" id="gameEyebrow">IMMERSIVE 3D / FORWARD DEFENSE</span>
+    <span class="eyebrow" id="gameEyebrow">3D 우주 방어전</span>
     <h1 id="gameTitle">전방을 지켜라.</h1>
     <p id="gameHelp">먼 우주에서 접근하는 적을 격추하세요.<br>적을 겨누면 자동으로 발사합니다.</p>
+    <ol class="how" id="how"><li><b id="how1k"></b><span id="how1"></span></li><li><b id="how2k"></b><span id="how2"></span></li><li><b id="how3k"></b><span id="how3"></span></li></ol>
     <div class="result-stats" id="resultStats" hidden><div><span>최종 점수</span><b id="finalScore">0</b></div><div><span>격추</span><b id="finalKills">0</b></div><div><span>명중률</span><b id="finalAccuracy">0%</b></div><div><span>최고 연속 격추</span><b id="finalCombo">0</b></div></div>
     <button class="primary launch-button" id="startGame" disabled>A로 출격</button>
     <p class="game-tip" id="gameTip">X로 조준을 맞춘 뒤 A로 출격하세요.</p>

@@ -84,6 +84,7 @@ kbd{font-family:'IBM Plex Mono',monospace;background:rgba(237,235,228,.1);paddin
 #rdone{display:none;flex:1;flex-direction:column;padding:26px 22px;gap:14px;justify-content:center;text-align:center}
 #rdone h2{font-size:20px;font-weight:700}
 #rdone p{font-size:14px;color:var(--mute);line-height:1.6}
+#hint[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -157,7 +158,7 @@ function startPC(){
   let endReason = 'time';                 // time | bomb | quit
   let paused = false, resumeT = 0, quitT = 0;
   let manage = false;                     // 기록 관리 화면
-  const REASON = {time:'시간 종료', bomb:'폭탄을 잘랐습니다', quit:'중단했습니다'};
+  const REASON = {time:'시간 종료', bomb:'폭탄을 잘라서 끝났습니다 (3단계부터)', quit:'중단했습니다'};
   let entry = {sid:''};
   const trail = [];
 
@@ -203,6 +204,7 @@ function startPC(){
      ===================================================================== */
   const START_TIME = 45;      // 시작 제한 시간
   const LETHAL_LV  = 3;       // 이 단계부터 폭탄을 자르면 즉시 종료
+  const HOLD       = 3.6;     // 규칙이 바뀔 때 시간을 멈추고 보여주는 안내 (초)
   const SLICE_VEL  = 420;     // 자르기로 인정되는 커서 속도
 
   // 다음 단계까지 필요한 누적 점수
@@ -229,11 +231,14 @@ function startPC(){
       items:[], bits:[], spark:[], spawnT:0.6,
       banner:'', bannerSub:'', bannerT:0, gained:0,
       rushOn:false, floats:[],
+      hold:0, dying:0,               // 폭탄 규칙 안내(시간 멈춤), 폭탄을 자른 뒤 끝나기까지
 
       // 단계가 오를수록 1에 천천히 접근하는 난이도 계수 — 상한이 없다
       dp(){ return 1 - Math.pow(0.85, this.level-1); },
 
       update(dt){
+        if (this.hold > 0){ this.hold -= dt; return; }
+        if (this.dying > 0){ this.dying -= dt; this.debris(dt); if (this.dying <= 0) endGame('bomb'); return; }
         this.time -= dt; this.bannerT -= dt; this.barFlash -= dt;
         for (const fl of this.floats){ fl.y -= 46*dt; fl.life -= dt; if (fl.life<=0) fl.dead = true; }
         this.floats = this.floats.filter(f=>!f.dead);
@@ -250,8 +255,9 @@ function startPC(){
           this.gained += bonus;
           this.banner = this.level + '단계';
           this.bannerSub = '시간 +' + bonus + '초'
-            + (this.level===LETHAL_LV ? '   ·   지금부터 폭탄을 자르면 끝납니다' : '');
+            + (this.level===LETHAL_LV-1 ? '   ·   다음 단계부터는 폭탄을 자르면 끝!' : '');
           this.bannerT = 2.4;
+          if (this.level===LETHAL_LV){ this.hold = HOLD; this.items = []; this.combo = 0; blip(150, .5, 'sawtooth', .2); }
           blip(this.level>=LETHAL_LV ? 300 : 660, .18, 'triangle', .22);
         }
 
@@ -285,7 +291,9 @@ function startPC(){
           if (vel > need && segDist(f.x,f.y, prev.x,prev.y, cur.x,cur.y) < f.r+pad) this.cut(f);
         }
         this.items = this.items.filter(f=>!f.dead);
-
+        this.debris(dt);
+      },
+      debris(dt){
         for (const b of this.bits){
           b.vy += 900*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.rot += b.spin*dt; b.life -= dt;
           if (b.life<=0 || b.y>H+100) b.dead=true;
@@ -331,8 +339,8 @@ function startPC(){
         if (f.bomb){
           this.combo = 0; shake = 20; flash = .5;
           blip(90, .35, 'sawtooth', .25);
-          if (this.level >= LETHAL_LV){ this.banner='폭탄'; this.bannerSub=''; this.bannerT=1.4; endGame('bomb'); }
-          else { this.score = Math.max(0, this.score - 10); this.float(f.x, f.y, '-10', '#F04A32', 22); }
+          if (this.level >= LETHAL_LV){ this.dying = 1.9; this.bannerT = 0; }
+          else { this.score = Math.max(0, this.score - 10); this.float(f.x, f.y, '폭탄! -10점', '#FF6A50', 34, 1.4); }
         } else {
           this.combo++; this.comboT = 0.55;
           const mult = Math.min(this.combo, 6);
@@ -387,11 +395,10 @@ function startPC(){
           ctx.fillStyle='#EDEBE4'; ctx.fillRect(0,0,W*barW,7);
           ctx.globalAlpha = 1;
         }
-        mono(Math.ceil(this.maxTime)+'초 중', 10, 24, 11, 'rgba(237,235,228,.3)', 'left');
-
+        
         for (const fl of this.floats){
           ctx.globalAlpha = clamp(fl.life/fl.max*1.5, 0, 1);
-          txt(fl.text, fl.x, fl.y, fl.size, fl.color, 700);
+          txt(fl.text, fl.x, fl.y, fl.size*U()*1.15, fl.color, 700);
         }
         ctx.globalAlpha = 1;
 
@@ -401,32 +408,70 @@ function startPC(){
           const a = 0.35 + Math.sin(performance.now()/160)*0.2;
           ctx.strokeStyle='rgba(240,74,50,'+a.toFixed(2)+')'; ctx.lineWidth=8;
           ctx.strokeRect(4,4,W-8,H-8);
-          txt('피버타임', W/2, 46, 22, 'rgba(240,74,50,.9)', 700);
+          txt('피버타임 · 과일이 쏟아져요', W/2, 50*U(), 28*U(), '#FF8F78', 800);
         }
-        if (this.combo>1) txt(this.combo+' 연속', cur.x, cur.y-44, 22, 'rgba(227,155,106,.95)', 700);
-        if (this.level >= LETHAL_LV)
-          txt('폭탄을 자르면 즉시 종료', 34, 80, 13, 'rgba(240,74,50,.9)', 600, 'left');
-        if (this.bannerT>0){
+        if (this.combo>1) txt(this.combo+' 연속', cur.x, cur.y-44, 26*U(), 'rgba(227,155,106,.95)', 700);
+        if (this.bannerT>0 && this.hold<=0){
           ctx.globalAlpha = clamp(this.bannerT,0,1);
-          txt(this.banner, W/2, H*0.26, 44, '#EDEBE4', 700);
-          if (this.bannerSub) txt(this.bannerSub, W/2, H*0.26+40, 18, '#E39B6A', 600);
+          const u = U();
+          txt(this.banner, W/2, H*0.26, 58*u, '#EDEBE4', 700);
+          if (this.bannerSub) txt(this.bannerSub, W/2, H*0.26+48*u, 26*u, '#FFB98A', 700);
           ctx.globalAlpha = 1;
+        }
+        if (this.hold>0) drawLethal(this.hold);
+        if (this.dying>0){
+          const u = U();
+          ctx.fillStyle='rgba(15,21,18,.72)'; ctx.fillRect(0,0,W,H);
+          txt('폭탄을 잘랐어요!', W/2, H*0.45, 64*u, '#FF6A50', 800);
+          txt('3단계부터는 폭탄을 자르면 끝납니다', W/2, H*0.45+56*u, 28*u, '#EDEBE4', 700);
         }
       }
     };
   }
 
+  // 큰 화면에서도 읽히도록 글씨를 화면 높이에 맞춤 (720 기준)
+  const U = () => clamp(Math.min(H/720, W/1100), .7, 2.2);
   function hud(g){
-    const c='#EDEBE4', m='rgba(237,235,228,.5)', x=W-34;
-    txt('과일 자르기', 34, 52, 17, m, 600, 'left');
-    txt('점수', x, 32, 12, m, 500, 'right');
-    mono(String(Math.round(g.score)), x, 58, 26, c, 'right');
-    txt('단계', x, 86, 12, m, 500, 'right');
-    mono(String(g.level), x, 112, 26, c, 'right');
-    txt('남은 시간', x, 140, 12, m, 500, 'right');
-    mono(Math.ceil(g.time)+'초', x, 166, 26, g.time<10?'#F04A32':c, 'right');
-    const left = needFor(g.level) - Math.round(g.score);
-    txt('다음 단계까지 ' + left + '점', x, 192, 13, 'rgba(227,155,106,.85)', 500, 'right');
+    const u=U(), c='#EDEBE4', m='rgba(237,235,228,.62)', x=W-34*u, lethal=g.level>=LETHAL_LV;
+    txt(g.level+'단계', 34*u, 62*u, 40*u, c, 800, 'left');
+    // 폭탄 규칙은 늘 보이게
+    const bw=(lethal?270:286)*u, bh=(lethal?52:70)*u, bx=30*u, by=80*u, on=!lethal || Math.sin(performance.now()/170)>-.4;
+    ctx.fillStyle = lethal ? (on?'#D6331D':'#8E2415') : 'rgba(15,21,18,.62)'; roundRect(bx,by,bw,bh,12*u); ctx.fill();
+    ctx.strokeStyle = lethal ? '#FFC9BE' : 'rgba(255,185,138,.7)'; ctx.lineWidth=2*u; ctx.stroke();
+    bombIcon(bx+30*u, by+bh/2+3*u, 14*u);
+    if (lethal) txt('폭탄 자르면 끝!', bx+56*u, by+35*u, 26*u, '#fff', 800, 'left');
+    else {
+      txt('폭탄 자르면 -10점', bx+56*u, by+30*u, 22*u, '#FFD9C2', 800, 'left');
+      txt(LETHAL_LV+'단계부터는 바로 끝!', bx+56*u, by+56*u, 18*u, '#FF8F78', 700, 'left');
+    }
+    txt('점수', x, 34*u, 16*u, m, 600, 'right');
+    mono(String(Math.round(g.score)), x, 74*u, 42*u, c, 'right');
+    txt('다음 단계까지 ' + (needFor(g.level) - Math.round(g.score)) + '점', x, 100*u, 17*u, '#FFB98A', 600, 'right');
+    txt('남은 시간', x, 140*u, 16*u, m, 600, 'right');
+    mono(Math.ceil(g.time)+'초', x, 178*u, 40*u, g.time<10?'#FF6A50':c, 'right');
+  }
+  function bombIcon(x,y,r){
+    ctx.save(); ctx.translate(x,y); ctx.lineCap='round';
+    ctx.fillStyle='#15181B'; ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fill();
+    ctx.strokeStyle='#F04A32'; ctx.lineWidth=r*.16; ctx.stroke();
+    ctx.strokeStyle='#EDEBE4'; ctx.lineWidth=r*.18; ctx.beginPath();
+    ctx.moveTo(-r*.4,-r*.4); ctx.lineTo(r*.4,r*.4); ctx.moveTo(r*.4,-r*.4); ctx.lineTo(-r*.4,r*.4); ctx.stroke();
+    ctx.strokeStyle='#C9CFD4'; ctx.beginPath(); ctx.moveTo(0,-r); ctx.quadraticCurveTo(r*.5,-r*1.6,r*.2,-r*1.9); ctx.stroke();
+    ctx.fillStyle='#FFD34A'; ctx.beginPath(); ctx.arc(r*.2,-r*2,r*.24,0,7); ctx.fill();
+    ctx.restore();
+  }
+  // 3단계가 되는 순간: 시간을 멈추고 규칙이 바뀌었다고 알림
+  function drawLethal(left){
+    const u=U(), k=clamp((HOLD-left)/.25,0,1);
+    ctx.globalAlpha=k;
+    ctx.fillStyle='rgba(58,10,4,.93)'; ctx.fillRect(0,0,W,H);
+    txt('3단계 시작', W/2, H*0.11, 38*u, '#FFB98A', 700);
+    bombIcon(W/2, H*0.41, 70*u*(1+Math.sin(performance.now()/110)*.04));
+    txt('이제 폭탄을 자르면 바로 끝!', W/2, H*0.66, 60*u, '#fff', 800);
+    txt('과일만 자르세요. 폭탄 근처에서는 천천히 움직이면 안 잘립니다', W/2, H*0.66+50*u, 25*u, '#FFD9C2', 600);
+    ctx.fillStyle='rgba(255,255,255,.2)'; ctx.fillRect(W/2-170*u, H*0.87, 340*u, 8*u);
+    ctx.fillStyle='#fff'; ctx.fillRect(W/2-170*u, H*0.87, 340*u*clamp(left/HOLD,0,1), 8*u);
+    ctx.globalAlpha=1;
   }
 
   function drawWhole(f){
@@ -466,6 +511,10 @@ function startPC(){
       }
     }
     ctx.restore();
+    if (f.bomb && game && scene!=='tutorial'){
+      const u=U(), lethal=game.level>=LETHAL_LV;
+      txt(lethal?'자르면 끝':'-10점', f.x, f.y+f.r+34*u, 20*u, lethal?'#FF6A50':'#FFB98A', 800);
+    }
   }
   function drawHalf(b){
     ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.rot);
@@ -475,15 +524,24 @@ function startPC(){
     ctx.globalAlpha=1; ctx.restore();
   }
 
-  /* ---------- 튜토리얼 ---------- */
+  /* ---------- 튜토리얼 ----------
+     0 조준 맞추기 → 1 휘두르기 → 2 노란 선 → 3 폭탄 피하기 → 4 끝, 바로 한 판 시작.
+     1~3은 먼저 시범(show)을 보여주고, 같은 상황에서 따라 하게(go) 한다. 오래 막히면 시범을 다시 보여준다. */
   let tut = null, ready = 0;
-  // 0 조준 맞추기 → 1 휘두르기 → 2 노란 선 → 3 폭탄 피하기 → 4 끝, 바로 한 판 시작
   const TUT_TEXT = [
     null,
-    ['휘둘러 자르기', '커서를 빠르게 휘둘러 원 세 개를 지나가세요'],
-    ['선을 따라 자르기', '노란 선이 있는 과일은 선과 같은 방향으로 잘라야 큰 점수를 줍니다'],
-    ['폭탄 피하기', '가운데 폭탄은 건드리지 말고 양쪽 과일만 자르세요. 천천히 움직이면 잘리지 않습니다'],
+    ['빠르게 휘둘러 자르기', '조이콘을 칼처럼 빠르게 휘두르면 과일이 잘려요'],
+    ['노란 선을 따라 자르기', '노란 선과 같은 방향으로 자르면 점수가 훨씬 커요'],
+    ['폭탄 피하기', '폭탄은 건드리지 말고 과일만 자르세요. 천천히 움직이면 안 잘려요'],
   ];
+  // 시범 동작: [도착 x, 도착 y, 걸리는 시간(초), 자르는 동작인지]
+  const DEMO = [
+    null,
+    [[.16,.68,.7,0], [.5,.42,.2,1], [.84,.68,.2,1], [.84,.68,.8,0]],
+    [[.22,.56,.7,0], [.46,.56,.18,1], [.66,.32,.7,0], [.66,.80,.2,1], [.66,.80,.8,0]],
+    [[.30,.34,.7,0], [.30,.78,.2,1], [.38,.36,.6,0], [.62,.36,.8,0], [.70,.34,.3,0], [.70,.78,.2,1], [.70,.78,.8,0]],
+  ];
+  const STALL = 14;
   function startTutorial(){
     ref = null;                              // 사람이 바뀌었으니 조준부터 다시 맞춤
     tut = {step:0, t:0, items:[], msg:'', msgT:0};
@@ -493,65 +551,126 @@ function startPC(){
     if (!ref && lastO) ref = {a:lastO.a, b:lastO.b};   // 조준 맞추기 전에 건너뛰면 지금 방향을 가운데로
     tut = null; startGame();
   }
-  function tutStep(n){
-    tut.step = n; tut.t = 0; tut.msgT = 0;
-    const F = (x, y, k, o) => Object.assign({x:W*x, y:H*y, r:k.r*1.15, c:k.c, inc:k.in, rot:0, line:0, cut:false}, o);
-    tut.items = n===1 ? [.30,.50,.70].map((x,i) => ({x:W*x, y:H*(i===1?.44:.54), r:40, mark:true, cut:false}))
+  function tutItems(n){
+    const u = U(), F = (x, y, k, o) => Object.assign({x:W*x, y:H*y, r:k.r*1.25*u, c:k.c, inc:k.in, rot:0, line:0, cut:false}, o);
+    return n===1 ? [F(.30,.56,FR[0]), F(.50,.45,FR[2]), F(.70,.56,FR[3])]
       : n===2 ? [F(.34,.56,FR[0],{guided:true, line:0}), F(.66,.56,FR[2],{guided:true, line:Math.PI/2})]
-      : n===3 ? [F(.30,.56,FR[1]), F(.50,.56,{c:'#22262A', in:'#3A4148', r:30},{bomb:true}), F(.70,.56,FR[4])]
+      : n===3 ? [F(.30,.56,FR[1]), F(.50,.56,{c:'#22262A', in:'#3A4148', r:32},{bomb:true}), F(.70,.56,FR[4])]
       : [];
   }
-  function tutSay(s){ tut.msg = s; tut.msgT = 1.8; }
+  function tutStep(n){ tut.step = n; tut.again = false; tutShow(); }
+  function tutShow(){
+    tut.phase = tut.step >= 1 && tut.step <= 3 ? 'show' : 'go';
+    tut.t = tut.msgT = tut.stall = tut.seg = tut.segT = 0;
+    tut.items = tutItems(tut.step); tut.g = {x:W/2, y:H*.6, fx:W/2, fy:H*.6}; tut.trail = [];
+  }
+  function tutSay(s){ tut.msg = s; tut.msgT = 2.4; }
+  function tutDemo(dt){
+    const d = DEMO[tut.step][tut.seg], g = tut.g;
+    if (!d){ tut.phase = 'go'; tut.t = 0; tut.items = tutItems(tut.step); trail.length = 0; blip(660, .15, 'triangle', .2); return; }
+    tut.segT += dt;
+    const k = clamp(tut.segT/d[2], 0, 1), e = k*k*(3-2*k), ox = g.x, oy = g.y;
+    g.x = g.fx + (W*d[0]-g.fx)*e; g.y = g.fy + (H*d[1]-g.fy)*e;
+    tut.trail.push({x:g.x, y:g.y, t:performance.now()});
+    if (d[3]) for (const m of tut.items)
+      if (!m.cut && !m.bomb && segDist(m.x, m.y, ox, oy, g.x, g.y) < m.r){ m.cut = true; blip(760, .09, 'triangle', .14); }
+    if (k >= 1){ tut.seg++; tut.segT = 0; g.fx = g.x; g.fy = g.y; }
+  }
   function tutUpdate(dt){
     tut.t += dt; tut.msgT -= dt;
     if (tut.step===0){ if (ref) tutStep(1); return; }
-    if (tut.step===4){ if (tut.t > 1.6) endTutorial(); return; }
-    if (tut.t < .4) return;                  // 앞 단계의 휘두르기가 이어지지 않게
+    if (tut.step===4){ if (tut.t > 1.8) endTutorial(); return; }
+    if (tut.phase==='show'){ tutDemo(dt); return; }
+    if (tut.t < .5) return;                  // 앞 단계의 휘두르기가 이어지지 않게
+    if ((tut.stall += dt) > STALL){ tut.again = true; tutShow(); return; }
     for (const m of tut.items){
       if (m.cut || vel <= SLICE_VEL || segDist(m.x, m.y, prev.x, prev.y, cur.x, cur.y) >= m.r + 12) continue;
       if (m.bomb){
         shake = 14; blip(90, .3, 'sawtooth', .22);
-        tutStep(3); tutSay('폭탄을 건드렸습니다. 폭탄을 피해 다시 해보세요');
+        tut.items = tutItems(3); tut.t = 0;
+        tutSay('폭탄을 잘랐어요! 진짜 게임이라면 '+LETHAL_LV+'단계부터 여기서 끝나요. 다시!');
         return;
       }
       if (m.guided){
         const norm = a => ((a % Math.PI) + Math.PI) % Math.PI;
         let d = Math.abs(norm(Math.atan2(cur.y-prev.y, cur.x-prev.x)) - norm(m.line));
         if (d > Math.PI/2) d = Math.PI - d;
-        if (d >= 0.42){ if (tut.msgT < 1.2) tutSay('방향이 다릅니다. 노란 선을 따라 그어보세요'); continue; }
+        if (d >= 0.42){ if (tut.msgT < 1.8) tutSay('방향이 달라요. 노란 선과 같은 방향으로 그어보세요'); continue; }
       }
-      m.cut = true; blip(760, .09, 'triangle', .2);
+      m.cut = true; tut.stall = 0; blip(760, .09, 'triangle', .2);
     }
     if (tut.items.every(m => m.cut || m.bomb)) tutStep(tut.step+1);
   }
-  function drawTutorial(){
+  // 화면 아래에서 커서 쪽을 가리키는 조이콘 그림 (어깨 버튼 쪽이 화면을 향함)
+  function drawJoy(tx, ty, hlX, alpha){
+    const u = U(), x = W/2, y = H*0.93, a = clamp(Math.atan2(tx-x, y-ty)*.8, -.9, .9), s = 1.05*u;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.strokeStyle='rgba(255,211,74,.45)'; ctx.lineWidth=3*u; ctx.setLineDash([10*u,9*u]);
+    ctx.beginPath(); ctx.moveTo(x+Math.sin(a)*92*s, y-Math.cos(a)*92*s); ctx.lineTo(tx,ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.translate(x,y); ctx.rotate(a); ctx.scale(s,s);
+    ctx.fillStyle='#5a1a20'; roundRect(-31,-84,62,14,6); ctx.fill();
+    ctx.fillStyle='#E4485A'; roundRect(-31,-78,62,150,24); ctx.fill(); ctx.strokeStyle='#FFB3BC'; ctx.lineWidth=2; ctx.stroke();
+    for (const [bx,by,l] of [[0,-54,'X'],[14,-40,'A'],[0,-26,'B'],[-14,-40,'Y']]){
+      const on = hlX && l==='X', r = on ? 10+Math.sin(performance.now()/130)*2 : 6.5;
+      ctx.fillStyle = on ? '#FFD34A' : '#2A1216'; ctx.beginPath(); ctx.arc(bx,by,r,0,7); ctx.fill();
+      ctx.fillStyle = on ? '#2A1216' : '#FFD9DE'; ctx.font='800 '+(on?12:8)+'px Pretendard, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(l,bx,by+.5);
+    }
+    ctx.fillStyle='#2A1216'; ctx.beginPath(); ctx.arc(0,8,13,0,7); ctx.fill(); ctx.strokeStyle='#FFB3BC'; ctx.lineWidth=2; ctx.stroke();
+    ctx.restore();
+  }
+  function drawTutorial(now){
+    const u = U(), show = tut.phase==='show';
     ctx.fillStyle='#0F1512'; ctx.fillRect(0,0,W,H);
     if (tut.step===4){
-      txt('준비가 끝났습니다', W/2, H*0.46, 34, '#EDEBE4', 700);
+      txt('연습 끝!', W/2, H*0.44, 56*u, '#EDEBE4', 800);
+      txt('이제 진짜로 시작합니다', W/2, H*0.44+50*u, 28*u, '#FFB98A', 600);
       return;
     }
-    txt('조작 연습 ' + (tut.step+1) + ' / 4', W/2, H*0.16, 14, 'rgba(237,235,228,.4)', 500);
+    txt('연습 ' + (tut.step+1) + ' / 4   ·   B를 누르면 건너뛰기', W/2, 40*u, 19*u, 'rgba(237,235,228,.6)', 600);
     if (tut.step===0){
-      txt('조준을 맞춥니다', W/2, H*0.16+38, 30, '#EDEBE4', 700);
-      txt('조이콘 어깨 버튼 쪽이 화면을 향하게 들고 화면 가운데를 겨눈 뒤,', W/2, H*0.16+80, 20, 'rgba(237,235,228,.85)', 500);
-      txt('X 버튼(왼쪽 조이콘은 ▲)을 누르세요', W/2, H*0.16+110, 20, 'rgba(237,235,228,.85)', 500);
-      ctx.strokeStyle='rgba(47,122,91,.6)'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(W/2, H/2, 12, 0, 7); ctx.stroke();
-    } else {
-      const s = TUT_TEXT[tut.step];
-      txt(s[0], W/2, H*0.16+38, 30, '#EDEBE4', 700);
-      txt(s[1], W/2, H*0.16+80, 20, 'rgba(237,235,228,.85)', 500);
-      for (const m of tut.items){
-        if (m.mark || m.cut){
-          ctx.strokeStyle = m.cut ? 'rgba(47,122,91,.9)' : '#E39B6A';
-          ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 7); ctx.stroke();
-          if (m.cut){ ctx.fillStyle='rgba(47,122,91,.28)'; ctx.fill(); }
-        } else drawWhole(m);
-      }
-      if (tut.msgT > 0) txt(tut.msg, W/2, H*0.78, 18, '#FFD34A', 600);
+      txt('조준 맞추기', W/2, 96*u, 46*u, '#EDEBE4', 800);
+      txt('조이콘의 어깨 버튼(R) 쪽으로 화면 가운데를 가리키고', W/2, 146*u, 26*u, '#EDEBE4', 600);
+      txt('X 버튼을 누르세요 (왼쪽 조이콘은 ▲)', W/2, 184*u, 26*u, '#FFD34A', 800);
+      const p = 1+Math.sin(now/200)*.12;
+      ctx.strokeStyle='#FFD34A'; ctx.lineWidth=4*u;
+      ctx.beginPath(); ctx.arc(W/2, H/2, 26*u*p, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W/2, H/2, 5*u, 0, 7); ctx.fillStyle='#FFD34A'; ctx.fill();
+      drawJoy(W/2, H/2+30*u, true, 1);
+      return;
     }
-    txt('B를 누르면 건너뜁니다', W/2, H-64, 16, 'rgba(237,235,228,.6)', 500);
+    const s = TUT_TEXT[tut.step];
+    txt(s[0], W/2, 94*u, 46*u, '#EDEBE4', 800);
+    txt(s[1], W/2, 138*u, 25*u, 'rgba(237,235,228,.9)', 600);
+    if (tut.step===3) txt('1·2단계는 -10점, '+LETHAL_LV+'단계부터는 자르면 바로 끝!', W/2, 176*u, 25*u, '#FF8F78', 800);
+    // 지금이 시범인지, 내 차례인지
+    const tag = show ? (tut.again ? '한 번 더 보여드릴게요' : '시범 · 먼저 보세요') : '이제 따라 해보세요!', tw = (show?230:262)*u;
+    ctx.fillStyle = show ? '#FFD34A' : '#2F9A6B'; roundRect(W/2-tw/2, H*0.285, tw, 42*u, 21*u); ctx.fill();
+    txt(tag, W/2, H*0.285+29*u, 22*u, show ? '#1F1A08' : '#fff', 800);
+
+    for (const m of tut.items){
+      if (m.cut){
+        ctx.strokeStyle='rgba(90,210,150,.95)'; ctx.lineWidth=4*u; ctx.fillStyle='rgba(47,154,107,.28)';
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 7); ctx.fill(); ctx.stroke();
+        txt('✓', m.x, m.y+13*u, 38*u, '#8CF0BE', 800);
+      } else drawWhole(m);
+    }
+    const g = tut.g, c = show ? g : cur;
+    drawJoy(c.x, c.y, false, show ? 1 : .55);
+    if (show){
+      while (tut.trail.length && now-tut.trail[0].t > 260) tut.trail.shift();
+      ctx.lineCap='round';
+      for (let i=1;i<tut.trail.length;i++){
+        const a = i/tut.trail.length, p = tut.trail[i-1], q = tut.trail[i];
+        ctx.strokeStyle='rgba(255,211,74,'+(a*.9).toFixed(2)+')'; ctx.lineWidth=(3+a*10)*u;
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+      }
+      ctx.fillStyle='#FFD34A'; ctx.beginPath(); ctx.arc(g.x,g.y,11*u,0,7); ctx.fill();
+    }
+    if (tut.msgT > 0){
+      ctx.font='800 '+26*u+'px Pretendard, sans-serif'; const mw = ctx.measureText(tut.msg).width + 50*u;
+      ctx.fillStyle='rgba(120,28,14,.94)'; roundRect(W/2-mw/2, H*0.70, mw, 54*u, 14*u); ctx.fill();
+      txt(tut.msg, W/2, H*0.70+36*u, 26*u, '#fff', 800);
+    }
   }
 
   /* ---------- 시작 화면 ---------- */
@@ -581,22 +700,27 @@ function startPC(){
     }
     const pulse = 0.6 + Math.sin(performance.now()/420)*0.3;
     ctx.globalAlpha = pulse;
-    txt('A를 눌러 시작', W/2, H-70, 20, '#EDEBE4', 700);
+    txt('A를 눌러 시작', W/2, H-96*U(), 32*U(), '#EDEBE4', 700);
     ctx.globalAlpha = 1;
-    if (!ref) txt('X를 눌러 조준을 먼저 맞춰주세요', W/2, H-40, 14, 'rgba(237,235,228,.3)', 500);
+    txt('시작하면 하는 방법부터 보여드려요', W/2, H-62*U(), 20*U(), 'rgba(237,235,228,.6)', 500);
   }
 
   function drawReady(){
     ctx.fillStyle='#0F1512'; ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#D9455F';
-    ctx.beginPath(); ctx.arc(W/2, H*0.30, 22, 0, 7); ctx.fill();
-    txt('과일 자르기', W/2, H*0.30+58, 34, '#EDEBE4', 700);
-    txt('조이콘을 빠르게 휘둘러 과일을 자르세요', W/2, H*0.30+100, 17, 'rgba(237,235,228,.6)', 500);
-    txt('노란 선이 있는 과일은 선을 따라 잘라야 큰 점수를 줍니다', W/2, H*0.30+128, 17, 'rgba(255,211,74,.9)', 600);
-    txt('점수를 채우면 다음 단계로 넘어가고 남은 시간이 늘어납니다', W/2, H*0.30+156, 17, 'rgba(237,235,228,.6)', 500);
-    txt('3단계부터는 폭탄을 자르면 그 자리에서 끝납니다', W/2, H*0.30+184, 17, 'rgba(240,74,50,.85)', 600);
-    mono(String(Math.ceil(ready)), W/2, H*0.78, 76, '#E39B6A');
-    txt('A를 누르면 바로 시작', W/2, H-56, 14, 'rgba(237,235,228,.35)', 500);
+    ctx.beginPath(); ctx.arc(W/2, H*0.30-14*U(), 22*U(), 0, 7); ctx.fill();
+    const u=U(); txt('과일 자르기', W/2, H*0.30+58, 40*u, '#EDEBE4', 700);
+    // 폭탄 규칙을 단계별로 나란히
+    const bw=356*u, bh=128*u, gap=26*u, y=H*0.30+92*u;
+    [['1 · 2단계', '폭탄 자르면 -10점', 'rgba(255,255,255,.07)', 'rgba(255,185,138,.6)', '#FFD9C2'], ['3단계부터', '폭탄 자르면 바로 끝!', '#8E2415', '#FF8F78', '#fff']].forEach((b,i)=>{
+      const x = W/2 + (i ? gap/2 : -bw-gap/2);
+      ctx.fillStyle=b[2]; roundRect(x,y,bw,bh,16*u); ctx.fill(); ctx.strokeStyle=b[3]; ctx.lineWidth=2*u; ctx.stroke();
+      bombIcon(x+46*u, y+72*u, 22*u);
+      txt(b[0], x+88*u, y+50*u, 21*u, b[4], 600, 'left'); txt(b[1], x+88*u, y+88*u, 25*u, b[4], 800, 'left');
+    });
+    txt('과일은 빠르게 휘둘러 자르고, 노란 선이 있으면 선을 따라 자르세요', W/2, y+bh+44*u, 22*u, 'rgba(255,211,74,.95)', 600);
+    mono(String(Math.ceil(ready)), W/2, H*0.85, 70*u, '#E39B6A');
+    txt('A를 누르면 바로 시작', W/2, H-32*u, 20*u, 'rgba(237,235,228,.7)', 600);
   }
 
   /* ---------- 이름 입력 · 결과 ---------- */
@@ -726,7 +850,7 @@ function startPC(){
     else if (scene==='result'){ scene='home'; sendPad('home'); }
     else ref = null;
   }
-  function startGame(){ game = makeGame(); ready = 3.2; scene='ready'; sendPad('ready'); }
+  function startGame(){ game = makeGame(); ready = 6; scene='ready'; sendPad('ready'); }
 
   /* ---------- 커서 ---------- */
   let lastA = 0;
@@ -777,14 +901,16 @@ function startPC(){
     }
 
     if (scene==='home') drawHome();
-    else if (scene==='tutorial') drawTutorial();
+    else if (scene==='tutorial') drawTutorial(now);
     else if (scene==='ready') drawReady();
     else if (scene==='play') game.draw();
     else if (scene==='entry'){ game.draw(); drawEntry(); }
     else { game.draw(); drawResult(); }
 
-    if (scene==='play' || scene==='tutorial') drawTrail(now);
-    if (scene!=='entry' && scene!=='result' && !manage) drawCursor();
+    $('#hint').hidden = scene!=='home' && !manage;       // 진행자용 키 안내는 처음 화면에서만
+    const watching = scene==='tutorial' && tut && tut.phase!=='go';          // 시범 중에는 내 커서를 숨김
+    if (scene==='play' || scene==='tutorial' && !watching) drawTrail(now);
+    if (scene!=='entry' && scene!=='result' && !manage && !watching) drawCursor();
 
     if (scene==='play' && quitT>0){
       ctx.fillStyle='rgba(15,21,18,.75)';
@@ -863,10 +989,10 @@ function startPC(){
      조이콘 연결은 게임 센터가 맡고, 이 게임은 입력만 받는다.
      조준 계산(applyOrientation, 조준 맞추기, 지연 보정)은 원래 코드를 그대로 쓴다. */
   const PADS = {
-    home:     ['과일 자르기', 'A를 누르면 한 판이 시작됩니다.'],
+    home:     ['과일 자르기', ''],            // 안내는 게임 화면에 있으므로 비움
     tutorial: ['조작 연습', ''],
     ready:    ['곧 시작합니다', ''],
-    play:     ['과일 자르기', '조이콘을 빠르게 휘둘러 자르세요. 폭탄은 건드리지 마세요.'],
+    play:     ['과일 자르기', ''],
     result:   ['결과', 'A를 누르면 한 판 더, B를 누르면 처음으로 돌아갑니다.'],
   };
   function sendPad(mode, extra){

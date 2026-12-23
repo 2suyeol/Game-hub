@@ -24,18 +24,6 @@
     "padHint": "카메라에서 2~3m 떨어져 서세요. A를 누르면 시작합니다."
   },
   {
-    "id": "boss",
-    "title": "보스 패링",
-    "desc": "팔을 옆으로 휘둘러 공격하고, PARRY 신호가 뜨면 팔을 위로 흔들어 막으세요.",
-    "path": "games/boss/index.html",
-    "input": "camera",
-    "mode": "sdk",
-    "pad": "camera",
-    "emoji": "🛡️",
-    "color": "#4CC9F0",
-    "padHint": "상반신과 양팔이 카메라에 보이게 서세요. A를 누르면 전투가 시작됩니다."
-  },
-  {
     "id": "orbit",
     "title": "오빗 디펜스",
     "desc": "조이콘으로 조준해 태양계를 순항하는 함대를 60초 동안 지키세요. 3D 우주 방어전입니다.",
@@ -51,7 +39,7 @@
   {
     "id": "voidlane",
     "title": "공허항로",
-    "desc": "탄막을 피하고 결정을 모아 기체를 키우세요. 보스 흑등대를 격파하는 횡스크롤 슈팅입니다.",
+    "desc": "탄막을 피하고 결정을 모아 기체를 키우세요. 세 스테이지의 보스를 차례로 격파하는 슈팅입니다.",
     "path": "games/voidlane/index.html",
     "input": "controller",
     "mode": "sdk",
