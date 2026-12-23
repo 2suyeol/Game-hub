@@ -11,6 +11,7 @@ body{display:flex;align-items:center;justify-content:center}
 #c{display:block;background:#05060d;outline:none}
 </style>
 <script src="../../hub-sdk.js"></script>
+<script src="../../records.js"></script>
 <script src="../../joy-guide.js"></script>
 <script src="hub-link.js"></script>
 </head>
@@ -66,12 +67,11 @@ function saveCfg(){if(FEST)store.set('voidlane_fest_cfg',JSON.stringify(FCFG));}
 const DIFFS={easy:{name:'쉬움',spd:0.85,hp:0.8,bomb:1},normal:{name:'보통',spd:1,hp:1,bomb:0},hard:{name:'어려움',spd:1.12,hp:1.2,bomb:0}};
 const DF=()=>FEST?(DIFFS[FCFG.diff]||DIFFS.normal):DIFFS.normal;
 const masterVol=()=>FEST?0.8*FCFG.vol/10:0.8;
-let RANKS=[];if(FEST){try{RANKS=JSON.parse(store.get('voidlane_fest_rank','[]'))||[];}catch(e){RANKS=[];}}
-const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-function saveRanks(){RANKS.sort((a,b)=>b.s-a.s||a.t-b.t);if(RANKS.length>500)RANKS.length=500;store.set('voidlane_fest_rank',JSON.stringify(RANKS));HI=RANKS.length?RANKS[0].s:0;}
-function topList(todayOnly){return RANKS.filter(r=>!todayOnly||r.d===todayStr()).sort((a,b)=>b.s-a.s||a.t-b.t).slice(0,10);}
-function rankOf(score,todayOnly){return RANKS.filter(r=>(!todayOnly||r.d===todayStr())&&r.s>score).length+1;}
-if(FEST)HI=RANKS.reduce((m,r)=>Math.max(m,r.s),0);
+// 순위표는 게임 센터 공용 기록(records.js)을 씀
+const RANKS=()=>window.Records?Records.ranks('voidlane'):[];
+const topScore=()=>{const r=RANKS()[0];return r?r.score:0;};
+const topList=()=>RANKS().slice(0,10).map(r=>({n:r.sid,s:r.score}));
+const rankOf=score=>window.Records?Records.place('voidlane',score):1;
 const KFONT="'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
 const MONO="'Consolas','SFMono-Regular','Menlo','DejaVu Sans Mono','Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',monospace";
 
@@ -1391,7 +1391,7 @@ let HUDT=1,HUDB=1,HUDTOP=null,HUDN=0;
 function drawHUD(){
   const P=S.player,out=P.dead>0||P.entering>0,B=S.boss,Y='#ffe27a',EX=Math.min(OX,80),EY=Math.min(OY,50),X0=-EX,X1=W+EX,Y0=-EY,Y1=H+EY,T=S.tut;
   HUDT+=((!out&&P.y<96&&(P.x<290||P.x>W-250)?0.3:1)-HUDT)*0.12;HUDB+=((!out&&P.y>H-74?0.3:1)-HUDB)*0.12;
-  if(!HUDTOP||++HUDN%120===0)HUDTOP=FEST?topList(true)[0]||{s:0}:{s:HI};
+  if(!HUDTOP||++HUDN%120===0)HUDTOP={s:FEST?topScore():HI};
   if(T){if(T.step===4){ctx.fillStyle='rgba(8,12,28,.85)';ctx.beginPath();ctx.roundRect(W-186,54,178,36,18);ctx.fill();drawBombs(W-28,72,P,'#dfe9ff');}return;}
   ctx.save();
   let g=ctx.createLinearGradient(0,Y0,0,84);g.addColorStop(0,'rgba(3,4,10,.78)');g.addColorStop(1,'rgba(3,4,10,0)');ctx.fillStyle=g;ctx.fillRect(-OX,-OY,W+2*OX,84+OY);
@@ -1400,7 +1400,7 @@ function drawHUD(){
   ctx.globalAlpha=HUDT;ctx.textBaseline='middle';ctx.textAlign='left';
   ctx.font='900 30px '+KFONT;ctx.fillStyle='#fff';ctx.fillText(num(S.score),X0+16,Y0+25);
   const top=HUDTOP.s,lead=S.score>top;ctx.font='800 15px '+KFONT;ctx.fillStyle=lead&&S.score>0?Y:'#aebbe0';
-  ctx.fillText(top<=0?'오늘 첫 도전!':lead?(FEST?'지금 오늘 1위!':'최고 기록!'):(FEST?'오늘 1위  ':'최고 기록  ')+num(top),X0+17,Y0+52);
+  ctx.fillText(top<=0?'첫 도전!':lead?(FEST?'지금 1위!':'최고 기록!'):(FEST?'1위  ':'최고 기록  ')+num(top),X0+17,Y0+52);
   // 오른쪽 위: 남은 기체 / 폭탄 (다음 폭탄은 탄을 스칠수록 채워짐)
   const last=P.lives===1,bl=(bgT>>4)&1;
   for(let i=0;i<P.lives;i++){ctx.save();ctx.translate(X1-26-i*28,Y0+25);ctx.scale(1.75,1.75);miniShip(0,0,last?(bl?'#ff5f7a':'#ffb3c2'):'#7fe7ff');ctx.restore();}
@@ -1579,7 +1579,7 @@ function drawTitle(){
   ctx.textAlign='center';ctx.font='600 12px '+KFONT;ctx.fillStyle='#7f8bb0';
   ctx.fillText(isTouch?'항목을 터치해서 선택하세요':usePad()?'↑↓ 선택  ·  '+PB('shot')+' 결정':'↑↓ 선택  ·  Z / ENTER 결정  ·  M 소리 켜기·끄기',W/2,H-26);drawPadBadge();
   ctx.textAlign='left';ctx.font='800 14px '+MONO;ctx.fillStyle='#ffe27a';ctx.fillText('◇ 코어 '+SAVE.core,16,20);
-  ctx.textAlign='right';ctx.font='700 12px '+MONO;ctx.fillStyle='#93a3cc';ctx.fillText('HI '+pad9(HI),W-16,18);
+  ctx.textAlign='right';ctx.font='700 12px '+MONO;ctx.fillStyle='#93a3cc';ctx.fillText('HI '+pad9(FEST?topScore():HI),W-16,18);
   ctx.fillText('SOUND '+(AU.on?'ON':'OFF')+' (M)',W-16,36);
 }
 function drawHangar(){
@@ -1802,18 +1802,17 @@ function render(){
    축제 에디션 전용
    ========================================================= */
 function festEnd(reason){S.mode='result';S.endReason=reason;S.menuT=0;S.idle=0;S.lasers.length=0;AU.duck(false);BGM.set(reason==='clear'?'clear':'over');}
-function goName(){if(S.score<=0){toTitle();return;}S.mode='name';S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=Array(NAME_MAX).fill(0);S.iniPos=0;if(nameEl)nameEl.value='';}
+function goName(){if(S.score<=0){toTitle();return;}S.mode='name';S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=Array(sidLen()).fill(0);S.iniPos=0;if(nameEl)nameEl.value='';}
 function submitName(name){
   if(S.mode!=='name')return;
   const n=onlyDigits(name!==undefined?name:(nameEl?nameEl.value:S.nameBuf));
-  if(!n){S.msg={text:'학번을 먼저 넣어주세요',t:120};sfx('hitwarn');return;}
-  const e={n,s:Math.floor(S.score),sh:S.ship.id,lv:S.lv,ev:Object.keys(S.evo).length,d:todayStr(),t:Date.now()};
-  RANKS.push(e);saveRanks();S.myEntry=e;S.mode='ranking';S.menuT=0;S.idle=0;sfx('lvup');
+  const bad=n?window.Records?Records.check(n):'':'학번을 먼저 넣어주세요';if(bad){S.msg={text:bad,t:120};sfx('hitwarn');return;}
+  S.myEntry=window.Records&&Records.add('voidlane',{sid:n,score:Math.floor(S.score),info:(STG()+1)+'스테이지, '+S.ship.name+', 레벨 '+S.lv});S.mode='ranking';S.menuT=0;S.idle=0;sfx('lvup');
   if(nameEl){nameEl.blur();nameEl.style.display='none';}
 }
 // 기록 없이 순위표로 (Esc / + 버튼)
 function skipName(){if(S.mode!=='name')return;S.myEntry=null;S.msg=null;S.mode='ranking';S.menuT=0;S.idle=0;sfx('sel');if(nameEl){nameEl.blur();nameEl.style.display='none';}}
-function autoName(){const n=onlyDigits(isTouch&&nameEl?nameEl.value:iniStr());if(n)submitName(n);else skipName();}   // 시간이 다 되면 적은 만큼 등록, 빈칸이면 기록 없이
+function autoName(){const n=onlyDigits(isTouch&&nameEl?nameEl.value:iniStr());if(n&&!(window.Records&&Records.check(n)))submitName(n);else skipName();}   // 시간이 다 되면 적은 만큼 등록, 빈칸이면 기록 없이
 function startDemo(){const sh=SHIPS[(Math.random()*SHIPS.length)|0];startGame((Math.random()*1e9)|0,sh.id);S.demo=1;S.god=true;S.player.power=2;S.timeLeft=0;BGM.set('title');}
 function demoInput(){
   const P=S.player,o={shot:1,u:0,d:0,l:0,r:0,focus:0,bomb:0};if(P.dead||P.dying||P.entering)return o;
@@ -1840,8 +1839,6 @@ const ADMIN=[
   {label:'소리 크기',val:()=>FCFG.vol*10+'%',adj:d=>{FCFG.vol=clamp(FCFG.vol+d,0,10);AU.applyVol();}},
   {label:'부스 이름',val:()=>FCFG.booth,act:()=>{if(!window.prompt)return;const v=window.prompt('타이틀에 표시할 부스 이름',FCFG.booth);if(v!=null&&v.trim())FCFG.booth=v.trim().slice(0,24);}},
   {label:'전체 화면',val:()=>document.fullscreenElement?'켜짐':'꺼짐',act:()=>toggleFull()},
-  {label:'오늘 랭킹 초기화',val:()=>topList(true).length?RANKS.filter(r=>r.d===todayStr()).length+'개 기록':'비어 있음',act:()=>confirmAct('rt',()=>{RANKS=RANKS.filter(r=>r.d!==todayStr());saveRanks();},'오늘 랭킹을 지웠어요')},
-  {label:'전체 랭킹 초기화',val:()=>RANKS.length+'개 기록',act:()=>confirmAct('ra',()=>{RANKS=[];saveRanks();},'전체 랭킹을 지웠어요')},
   {label:'컨트롤러 버튼 설정',val:()=>pad.on?'연결됨':'연결 안 됨',act:()=>openPadCfg('admin')},
   {label:'나가기',val:()=>'F2 / ESC',act:()=>toTitle()}
 ];
@@ -1851,7 +1848,7 @@ function adminAct(){const a=ADMIN[S.sel];if(a.act){a.act();saveCfg();}else admin
 const adminRect=i=>({x:180,y:64+i*31,w:600,h:28});
 const NAMEBTN={x:W/2-90,y:330,w:180,h:44};
 let nameEl=null;
-const NAME_MAX=10;
+const NAME_MAX=10,sidLen=()=>window.Records?Records.limits().maxlength:NAME_MAX;      // 학번 칸 수: 자릿수를 정해 두었으면 그만큼만
 const onlyDigits=v=>String(v||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^0-9]/g,'').slice(0,NAME_MAX);
 if(FEST&&!HEADLESS){
   nameEl=document.createElement('input');nameEl.type='text';nameEl.inputMode='numeric';nameEl.pattern='[0-9]*';nameEl.maxLength=NAME_MAX;nameEl.autocomplete='off';nameEl.spellcheck=false;nameEl.placeholder='숫자만 (최대 '+NAME_MAX+'자리)';
@@ -1890,9 +1887,9 @@ function festIdle(){
   else if(m==='levelup')chooseCard(S.cardSel);
 }
 const SHIPDOT=id=>(SHIPM[id]||SHIPS[0]).col;
-function drawRankList(list,x,y,w,hiT,rowH){
+function drawRankList(list,x,y,w,hiN,rowH){
   if(!list.length){ctx.textAlign='center';ctx.font='800 17px '+KFONT;ctx.fillStyle='#aebbe0';ctx.fillText('첫 1위에 도전하세요!',x+w/2,y+40);return;}
-  list.forEach((q,i)=>{const h=rowH||34,yy=y+i*h,me=hiT&&q.t===hiT;
+  list.forEach((q,i)=>{const h=rowH||34,yy=y+i*h,me=hiN&&q.n===hiN;
     ctx.beginPath();ctx.roundRect(x,yy-h/2+2,w,h-4,9);ctx.fillStyle=me?'#ffd34a':i%2?'rgba(255,255,255,.04)':'rgba(255,255,255,.08)';ctx.fill();
     ctx.textAlign='center';ctx.font='900 17px '+KFONT;ctx.fillStyle=me?'#2a1216':['#ffe27a','#d9e2f0','#e0a46a'][i]||'#aebbe0';ctx.fillText(String(i+1),x+22,yy+1);
     ctx.textAlign='left';ctx.fillStyle=me?'#2a1216':'#fff';ctx.font='800 17px '+KFONT;ctx.fillText(q.n,x+48,yy+1);
@@ -1907,10 +1904,10 @@ function drawFestTitle(){
   if((t>>5)&3){ctx.font='900 30px '+KFONT;ctx.fillStyle='#fff';if(isTouch)ctx.fillText('화면을 터치해서 시작!',cx,330);
     else{const k=PB('shot'),w=ctx.measureText('눌러서 시작!').width+46,q=keyCap(k,cx-w/2,330,true);ctx.font='900 30px '+KFONT;ctx.textAlign='left';ctx.fillStyle='#fff';ctx.fillText('눌러서 시작!',cx-w/2+q+14,331);}}
   drawPadBadge();
-  const today=((t/420)|0)%2===0,px=600,pw=330;
+  const px=600,pw=330;
   ctx.beginPath();ctx.roundRect(px,46,pw,420,18);ctx.fillStyle='rgba(8,12,28,.82)';ctx.fill();
-  ctx.textAlign='center';glowText(today?'오늘의 TOP 10':'역대 TOP 10',px+pw/2,78,'900 22px '+KFONT,'#ffe27a','#ffb14a',8);
-  drawRankList(topList(today),px+14,122,pw-28,0);
+  ctx.textAlign='center';glowText('TOP 10',px+pw/2,78,'900 22px '+KFONT,'#ffe27a','#ffb14a',8);
+  drawRankList(topList(),px+14,122,pw-28,0);
 }
 // 연습을 끄고 바로 시작할 때 보여주는 조작 안내
 function drawGuide(){
@@ -1925,7 +1922,7 @@ function drawResult(){
   const R0={over:['격추!','#ff3b5c'],time:['시간 끝!','#ffb14a'],clear:['모든 보스 격파!','#ffb14a'],quit:['여기까지!','#a982ff']}[S.endReason]||['끝!','#3fd8ff'];
   glowText(R0[0],W/2,120,'900 60px '+KFONT,'#ffffff',R0[1],22);
   ctx.font='900 64px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,220);
-  if(S.score>0){ctx.font='900 26px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText('오늘 '+rankOf(S.score,true)+'위',W/2,290);}
+  if(S.score>0){ctx.font='900 26px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,290);}
   ctx.font='700 19px '+KFONT;ctx.fillStyle='#bfd0f5';ctx.fillText((STG()+1)+'스테이지  ·  '+S.ship.name+'  ·  레벨 '+S.lv,W/2,340);
   if(S.menuT>40){if(isTouch){ctx.font='800 20px '+KFONT;ctx.fillStyle='#fff';ctx.fillText('터치해서 계속',W/2,H-60);}else legend([[PB('shot'),S.score>0?'학번 남기기':'처음으로']],H-60);}
   ctx.globalAlpha=1;
@@ -1934,9 +1931,9 @@ function drawNameEntry(){
   dim(0.84);ctx.textAlign='center';ctx.textBaseline='middle';
   glowText('학번을 남겨주세요',W/2,80,'900 40px '+KFONT,'#ffffff','#3fd8ff',14);
   ctx.font='900 34px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,142);
-  ctx.font='900 20px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText('오늘 '+rankOf(S.score,true)+'위',W/2,180);
-  if(!isTouch){const ini=S.ini||Array(NAME_MAX).fill(0);
-    for(let i=0;i<NAME_MAX;i++){const x=W/2-(NAME_MAX*66-10)/2+i*66,on=i===(S.iniPos||0),c=INI_CH[ini[i]];ctx.beginPath();ctx.roundRect(x,254,56,68,12);ctx.fillStyle=on?'#ffd34a':'rgba(255,255,255,.1)';ctx.fill();
+  ctx.font='900 20px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,180);
+  if(!isTouch){const ini=S.ini||Array(sidLen()).fill(0),N=ini.length;
+    for(let i=0;i<N;i++){const x=W/2-(N*66-10)/2+i*66,on=i===(S.iniPos||0),c=INI_CH[ini[i]];ctx.beginPath();ctx.roundRect(x,254,56,68,12);ctx.fillStyle=on?'#ffd34a':'rgba(255,255,255,.1)';ctx.fill();
       ctx.font='900 36px '+KFONT;ctx.fillStyle=on?'#2a1216':'#fff';ctx.fillText(c===' '?'·':c,x+28,290);
       if(on){ctx.fillStyle='#ffd34a';for(const[s,yy]of[[-1,240],[1,336]]){ctx.beginPath();ctx.moveTo(x+28,yy+s*7);ctx.lineTo(x+18,yy-s*4);ctx.lineTo(x+38,yy-s*4);ctx.fill();}}}
     legend([['stick-ud','숫자'],['stick-lr','칸'],[PB('bomb'),'지우기'],[PB('shot'),'등록']],394);}
@@ -1946,9 +1943,9 @@ function drawNameEntry(){
 }
 function drawRanking(){
   dim(0.84);ctx.textAlign='center';ctx.textBaseline='middle';
-  glowText('오늘의 TOP 10',W/2,44,'900 32px '+KFONT,'#ffe27a','#ffb14a',12);
-  const e=S.myEntry,list=topList(true);drawRankList(list,W/2-280,94,560,e&&e.t,36);
-  if(e){const q=rankOf(e.s,true);ctx.textAlign='center';ctx.font='900 22px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(e.n+' 님은 오늘 '+q+'위!',W/2,H-72);}
+  glowText('TOP 10',W/2,44,'900 32px '+KFONT,'#ffe27a','#ffb14a',12);
+  const e=S.myEntry,list=topList();drawRankList(list,W/2-280,94,560,e&&e.sid,36);
+  if(e){ctx.textAlign='center';ctx.font='900 22px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(e.sid+' 님은 '+e.rank+'위!'+(e.up?'':'  내 최고 기록 '+num(e.best)),W/2,H-72);}
   if(isTouch){ctx.font='800 17px '+KFONT;ctx.fillStyle='#fff';ctx.fillText('터치하면 처음으로',W/2,H-30);}else legend([[PB('shot'),'처음으로']],H-30);
 }
 function drawAdmin(){
@@ -2074,7 +2071,7 @@ function festPress(code,p){
     case 'result':if(S.menuT>40&&(ok||p))goName();return true;
     case 'name':{if(p){if(isTouch&&inRect(p,NAMEBTN))submitName();return true;}
       if(S.menuT<40)return true;const dg=/^(?:Digit|Numpad)(\d)$/.exec(code);
-      if(code==='Escape')skipName();else if(dg){if(!S.ini)nameNav('r'),S.iniPos=0;S.idle=0;S.ini[S.iniPos]=+dg[1]+1;if(S.iniPos<NAME_MAX-1)S.iniPos++;sfx('card');}
+      if(code==='Escape')skipName();else if(dg){if(!S.ini)nameNav('r'),S.iniPos=0;S.idle=0;S.ini[S.iniPos]=+dg[1]+1;if(S.iniPos<S.ini.length-1)S.iniPos++;sfx('card');}
       else if(dir)nameNav(dir[0]);else if(back)nameErase();else if(ok)submitName(iniStr());return true;}
     case 'ranking':if(S.menuT>30&&(ok||p))toTitle();return true;
     case 'pause':
@@ -2186,9 +2183,9 @@ function rumble(ms,strong,weak){
   try{for(const g of navigator.getGamepads()){const v=g&&g.vibrationActuator;if(v&&v.playEffect){const r=v.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak});if(r&&r.catch)r.catch(()=>{});}}}catch(e){}
 }
 const INI_CH=' 0123456789';
-function nameNav(k){if(!S.ini){S.ini=Array(NAME_MAX).fill(0);S.iniPos=0;}S.idle=0;
+function nameNav(k){if(!S.ini){S.ini=Array(sidLen()).fill(0);S.iniPos=0;}S.idle=0;
   if(k==='u')S.ini[S.iniPos]=(S.ini[S.iniPos]+1)%INI_CH.length;else if(k==='d')S.ini[S.iniPos]=(S.ini[S.iniPos]+INI_CH.length-1)%INI_CH.length;
-  else if(k==='l')S.iniPos=(S.iniPos+NAME_MAX-1)%NAME_MAX;else S.iniPos=(S.iniPos+1)%NAME_MAX;sfx('card');}
+  else if(k==='l')S.iniPos=(S.iniPos+S.ini.length-1)%S.ini.length;else S.iniPos=(S.iniPos+1)%S.ini.length;sfx('card');}
 function nameErase(){if(!S.ini)return;S.idle=0;if(INI_CH[S.ini[S.iniPos]]===' '&&S.iniPos>0)S.iniPos--;S.ini[S.iniPos]=0;sfx('card');}
 const iniStr=()=>S.ini?onlyDigits(S.ini.map(i=>INI_CH[i]).join('')):'';
 // 메뉴·화면 전환을 패드로
@@ -2305,7 +2302,7 @@ if(!HEADLESS&&window.requestAnimationFrame)requestAnimationFrame(frame);
 window.VL={get S(){return S;},start(seed,rank){startGame(seed);if(rank){S.rank=rank;}return S;},step,cont:doContinue,nextLoop,nextStage,STAGES,BOSSDEFS,toTitle,
   consts:{W,H,EB_CAP,PB_CAP,FX_CAP,IT_CAP,GAUGE_MAX,BOSS_TIMEOUT,EXTENDS},STAGE,EN,BOSSDEF,segDist,
   SAVE,META,UPG,TUT,SHIPS,openSelect,startShip(seed,id,rank){startGame(seed,id);if(rank)S.rank=rank;return S;},press:onPress,chooseCard,rerollCards,startTutorial,tutSkip,buyMeta,gainExp,applyUpg,expNeed,
-  EVO,FEST,FCFG,ADMIN,tick,pad,usePad,joyTut,joyT,JN,get padCustom(){return padCustom;},startFestTut,festTutDone,get festFromTut(){return festFromTut;},PB,get PADMAP(){return PADMAP;},get PADROT(){return PADROT;},openPadCfg,get RANKS(){return RANKS;},topList,rankOf,festEnd,goName,submitName,startDemo,openAdmin,adminAdjust,adminAct,festIdle,IDLE,_:{useBomb,cancelBullets,spawnBoss,nextPhase,killEnemy,eShot,spawnEnemy,hitPlayer,openCards,rollCards,evoReady,burstAt}};
+  EVO,FEST,FCFG,ADMIN,tick,pad,usePad,joyTut,joyT,JN,get padCustom(){return padCustom;},startFestTut,festTutDone,get festFromTut(){return festFromTut;},PB,get PADMAP(){return PADMAP;},get PADROT(){return PADROT;},openPadCfg,topList,rankOf,festEnd,goName,submitName,startDemo,openAdmin,adminAdjust,adminAct,festIdle,IDLE,_:{useBomb,cancelBullets,spawnBoss,nextPhase,killEnemy,eShot,spawnEnemy,hitPlayer,openCards,rollCards,evoReady,burstAt}};
 })();
 </script>
 </body>

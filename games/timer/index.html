@@ -37,6 +37,7 @@ h1{font-weight:400;font-size:13vmin;line-height:1.1}
 body.dark #foot b{color:#0b0e16}
 </style>
 <script src="../../hub-sdk.js"></script>
+<script src="../../records.js"></script>
 <script src="../../joy-guide.js"></script>
 </head>
 <body>
@@ -68,7 +69,6 @@ const PRACTICE = [
   { rule: '숫자가 사라져도 속으로 세세요.', range: [3, 6], show: t => t < 1, pass: 1 }
 ];
 const PERFECT = .05, ZERO = 1.5, BONUS = 500, GIVE_UP = 5;   // 완벽 판정, 0점이 되는 오차, 완벽 보너스, 목표를 이만큼 넘기면 자동 종료 (초)
-const RANK_KEY = 'timer_rank';
 
 const $ = id => document.getElementById(id);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -125,16 +125,14 @@ function view({ title = '', sub = '', num = null, small = false, gain = '', dark
 }
 function go(next){ scene = next; since = performance.now(); }
 
-function loadRank(){ try{ return JSON.parse(localStorage.getItem(RANK_KEY)) || []; }catch(e){ return []; } }
 function drawRank(){
-  const all = loadRank().sort((a, b) => b.score - a.score || a.at - b.at), box = $('list');
+  const all = Records.ranks('timer'), box = $('list');
   box.innerHTML = ''; box.hidden = !all.length;
   all.slice(0, 5).forEach((r, i) => {
-    const row = document.createElement('div'); if (mine && r.at === mine.at) row.className = 'me';
-    [i + 1, r.name, r.score.toLocaleString()].forEach(v => { const s = document.createElement('span'); s.textContent = v; row.append(s); });
+    const row = document.createElement('div'); if (mine && r.sid === mine.sid) row.className = 'me';
+    [i + 1, r.sid, r.score.toLocaleString()].forEach(v => { const s = document.createElement('span'); s.textContent = v; row.append(s); });
     box.append(row);
   });
-  return mine ? all.findIndex(r => r.at === mine.at) + 1 : 0;
 }
 
 function menu(){
@@ -203,16 +201,12 @@ function finish(){
     fields: [{ id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기'
   });
 }
-function save(sid){
-  mine = { name: (sid || '').trim() || '익명', score: total, at: Date.now() };
-  try{ localStorage.setItem(RANK_KEY, JSON.stringify([...loadRank(), mine].sort((a, b) => b.score - a.score).slice(0, 300))); }catch(e){}
-  Hub.submitScore({ name: mine.name, score: total, perfects });
-}
+function save(sid){ mine = Records.add('timer', { sid, score: total, info: `완벽 ${perfects}번` }); }
 function rank(){
   go('rank');
   view({ title: `${total.toLocaleString()}점` });
-  const n = drawRank();
-  if (n){ $('sub').hidden = false; $('sub').textContent = `${mine.name} 님은 ${n}위입니다.`; }
+  drawRank();
+  if (mine){ $('sub').hidden = false; $('sub').textContent = `${mine.sid} 님은 ${mine.rank}위입니다.` + (mine.up ? '' : ` 내 최고 기록 ${mine.best.toLocaleString()}점`); }
   foot('A', '처음으로');
   Hub.setPad('dpad');   // 안내는 이 게임 화면에 있으므로 비움
 }

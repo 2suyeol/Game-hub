@@ -72,12 +72,26 @@ function moveByKeys(dt){
   aimSmoother.push(target);
 }
 Hub.on("controller",d=>{connected=d.connected;firing=false;if(d.connected)controllerVersion++;});
+/* 순위표: 시작 화면과 결과 화면 옆에 다섯 명까지. mine은 방금 등록한 기록 */
+let mine=null,boardKey="";
+function board(){
+  const all=Records.ranks("orbit"),on=all.length>0&&(game.phase==="ready"||game.phase==="over"&&recorded);
+  $("board").hidden=!on;
+  if(game.phase==="playing")mine=null;
+  const key=JSON.stringify([mine,all.length,all[0]]);if(!on||key===boardKey)return;boardKey=key;
+  const h=document.createElement("h2");h.textContent="순위";
+  $("board").replaceChildren(h,...all.slice(0,5).map((r,i)=>{
+    const row=document.createElement("div");if(mine&&r.sid===mine.sid)row.className="me";
+    for(const [t,v] of [["i",i+1],["span",r.sid],["b",r.score.toLocaleString("ko-KR")]]){const c=document.createElement(t);c.textContent=v;row.append(c);}
+    return row;
+  }));
+}
 Hub.on("form",d=>{
   if(game.phase!=="over"||recorded)return;
-  Hub.submitScore({name:(d.values.sid||"").trim()||"익명",score:game.score,kills:game.kills,clear:game.reason==="time"});
+  mine=Records.add("orbit",{sid:d.values.sid,score:game.score,info:`격추 ${game.kills}대${game.reason==="time"?", 방어 성공":""}`});
   recorded=true;game.needTutorial=true;updatePad(true);
 });
-Hub.on("formSkip",()=>{recorded=true;game.needTutorial=true;updatePad(true);});
+Hub.on("formSkip",()=>{mine=null;recorded=true;game.needTutorial=true;updatePad(true);});
 Hub.on("exit",()=>{stopped=true;try{view.dispose();}catch{}});
 
 /* 튜토리얼: 규칙은 game-engine.js, 여기서는 안내만 */
@@ -143,7 +157,7 @@ function gameUi(){
   }else if(game.phase==="over"){
     $("gameEyebrow").textContent=game.reason==="time"?"60초 방어 완료":"방어막이 모두 사라졌어요";
     $("gameTitle").textContent=game.reason==="time"?"방어 성공!":"다시 도전!";
-    $("gameHelp").textContent=recorded?laptop?"클릭이나 스페이스로 다시 출격합니다.":"A를 누르면 다시 출격합니다.":"학번을 적어 기록을 남겨주세요.";
+    $("gameHelp").textContent=!recorded?"학번을 적어 기록을 남겨주세요.":mine?`${mine.sid} 님은 ${mine.rank}위예요.${mine.up?"":` 내 최고 기록 ${mine.best.toLocaleString("ko-KR")}점`}`:laptop?"클릭이나 스페이스로 다시 출격합니다.":"A를 누르면 다시 출격합니다.";
     $("finalScore").textContent=game.score.toLocaleString("ko-KR");$("finalKills").textContent=game.kills;
     $("finalAccuracy").textContent=(game.shots?Math.round(game.hits/game.shots*100):0)+"%";$("finalCombo").textContent=game.bestCombo;
     $("startGame").textContent="다시 출격";
@@ -202,7 +216,7 @@ function animate(now){
     $("voyageProgress").textContent=view.reduceMotion?"동작 줄이기 · 항로 정지":game.phase==="paused"?"일시정지 · 항로 대기":"항로 진행 "+Math.floor(nav.progress*100)+"%";
   }
   if(game.phase==="playing")Hub.activity();
-  gameUi();updatePad(false);requestAnimationFrame(animate);
+  gameUi();board();updatePad(false);requestAnimationFrame(animate);
 }
 /* 노려야 할 적 표시, 놓침 알림 */
 let alertUntil=0,alertTip=false;

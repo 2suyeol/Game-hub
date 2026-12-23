@@ -31,9 +31,10 @@
     <button class="primary launch-button" id="startGame" disabled>A로 출격</button>
     <p class="game-tip" id="gameTip">X로 조준을 맞춘 뒤 A로 출격하세요.</p>
   </section>
+  <aside class="board" id="board" aria-label="순위" hidden></aside>
   <div class="countdown" id="countdown" hidden role="status"></div>
   <section class="renderer-error" id="rendererError" hidden role="alert"><span class="eyebrow">GRAPHICS CHECK</span><h2>3D 화면을 확인해주세요</h2><p id="rendererMessage">그래픽 연결을 복구하는 중입니다. 복구되면 게임이 이어집니다.</p></section>
   <footer class="status-bar"><span id="statusText" role="status">조준 대기</span><span class="coordinates">X <b id="xValue">—</b> / Y <b id="yValue">—</b></span></footer>
 </main>
-<script src="../../hub-sdk.js"></script><script src="../../joy-guide.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
+<script src="../../hub-sdk.js"></script><script src="../../records.js"></script><script src="../../joy-guide.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
 </body></html>

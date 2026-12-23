@@ -5,7 +5,6 @@
 (function(){
   const R = Rules, V = Scene.V, $ = id => document.getElementById(id);
   const TURN_SEC = 12, INTRO_SEC = 8;            // 이 안에 안 고르면 저절로 넘어감 (줄이 밀리지 않게)
-  const RANK_KEY = 'joker_rank';
   const LIFT = { deg: 24, ms: 260 };             // 조이콘을 이만큼 빨리 들어 올리면 뒤집기
   const fmt = n => Math.round(n).toLocaleString();
   const eul = s => s + ((s.charCodeAt(s.length - 1) - 0xAC00) % 28 ? '을' : '를');
@@ -301,22 +300,22 @@
     Hub.setPad('form', { title: '기록을 남기시겠어요?', big: '칩 ' + fmt(S.chips), hint: `이긴 딜러 ${cleared}명. 칩이 같으면 빨리 고른 사람이 위예요.`,
       fields: [{ id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기' });
   }
-  const load = () => { try{ return JSON.parse(localStorage.getItem(RANK_KEY)) || []; }catch(e){ return []; } };
-  const order = (a, b) => b.score - a.score || a.think - b.think || a.at - b.at;
   function save(sid){
-    mine = { name: (sid || '').trim() || '익명', score: S.chips, think: Math.round(S.think * 100) / 100, at: Date.now() };
-    try{ localStorage.setItem(RANK_KEY, JSON.stringify([...load(), mine].sort(order).slice(0, 300))); }catch(e){}
-    Hub.submitScore({ name: mine.name, score: mine.score, cleared: S.cleared });
+    const think = Math.round(S.think * 100) / 100;
+    mine = Records.add('joker', { sid, score: S.chips, tie: think, info: `이긴 딜러 ${S.cleared}명, 고른 시간 ${think.toFixed(2)}초` });
   }
   const esc = s => String(s).replace(/[&<>"]/g, ch => '&#' + ch.charCodeAt(0) + ';');
   function table(n){
-    const all = load().sort(order);
-    return { html: all.length ? `<div id="list">${all.slice(0, n).map((r, i) => `<div${mine && r.at === mine.at ? ' class="me"' : ''}><span>${i + 1}</span><span>${esc(r.name)}</span><span>${fmt(r.score)}</span><span>${r.think.toFixed(2)}초</span></div>`).join('')}</div>` : '', at: mine ? all.findIndex(r => r.at === mine.at) + 1 : 0 };
+    const all = Records.ranks('joker');
+    return all.length ? `<div id="list">${all.slice(0, n).map((r, i) => `<div${mine && r.sid === mine.sid ? ' class="me"' : ''}><span>${i + 1}</span><span>${esc(r.sid)}</span><span>${fmt(r.score)}</span><span>${r.tie ? r.tie.toFixed(2) + '초' : ''}</span></div>`).join('')}</div>` : '';
   }
-  function rank(){ go('rank'); const t = table(6); panel(`<h2>${t.at ? `${esc(mine.name)} 님은 ${t.at}위` : '칩 ' + fmt(S.chips)}</h2>${t.html}<p><kbd>A</kbd>처음으로</p>`); Hub.setPad('dpad'); }
+  function rank(){
+    go('rank');
+    panel(`<h2>${mine ? `${esc(mine.sid)} 님은 ${mine.rank}위` : '칩 ' + fmt(S.chips)}</h2>${mine && !mine.up ? `<p>이번 칩 ${fmt(mine.score)}, 내 최고 기록 ${fmt(mine.best)}</p>` : ''}${table(6)}<p><kbd>A</kbd>처음으로</p>`); Hub.setPad('dpad');
+  }
   function menu(){
     cancel(); endTutorial(); clean(); hud(false); Sound.stopMusic(); go('menu'); mine = null; S = null; V.S = null; V.stage = Math.floor(Math.random() * 3); V.rise = 1; V.cracks = 0; V.deckN = 0; V.turn = 'menu';
-    panel(`<h1>조커 룰렛</h1><p>조커는 딜러에게, 금화는 나에게.\n몇 장인지는 처음에만 보여줘요. 잘 외워 두세요!</p>${table(3).html}<p><kbd>A</kbd>시작</p>`, true); Hub.setPad('dpad');
+    panel(`<h1>조커 룰렛</h1><p>조커는 딜러에게, 금화는 나에게.\n몇 장인지는 처음에만 보여줘요. 잘 외워 두세요!</p>${table(3)}<p><kbd>A</kbd>시작</p>`, true); Hub.setPad('dpad');
   }
 
   /* ---------- 입력 ---------- */

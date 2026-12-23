@@ -131,6 +131,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #padForm .row.act button{font-size:20px}
 #padForm .row button.main{background:var(--coral)}
 #padForm .row button.on{border-color:#fff;background:var(--lantern);color:var(--ink)}
+#padForm .err{min-height:1.5em;color:#ff9f95;font-size:20px;font-weight:800;margin:-6px 0 4px}
 #padForm .tip{margin-top:18px;font-size:15px}
 #hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:90vw;background:rgba(26,12,16,.9);color:var(--paper);
   padding:10px 22px;border-radius:999px;font-size:17px;z-index:4;opacity:0;transition:opacity .3s;pointer-events:none}
@@ -165,6 +166,8 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 <script src="config.js"></script>
 <script src="joycon.js"></script>
 <script src="pad-form.js"></script>
+<script src="records.js"></script>
+<script src="record-room.js"></script>
 </head>
 <body>
 
@@ -335,12 +338,7 @@ function select(i){
     + (best != null ? `<span>최고 기록 <b>${best.toLocaleString()}</b>점</span>` : '<span>첫 기록에 도전하세요</span>');
 }
 
-function bestScore(id){
-  try{
-    const list = JSON.parse(store('hub-scores') || '[]').filter(r => r.game === id && typeof r.score === 'number');
-    return list.length ? Math.max(...list.map(r => r.score)) : null;
-  }catch(e){ return null; }
-}
+function bestScore(id){ const top = Records.ranks(id)[0]; return top ? top.score : null; }
 
 function cols(){
   const items = [...$('#grid').children];
@@ -423,7 +421,8 @@ function applyPad(){
   if (o.pad !== 'form'){ showHint(o.hint || (padOverride ? '' : current.padHint)); return; }
   showHint('');
   const done = m => { PadForm.close(); frame.focus(); toGame(m); };
-  PadForm.open(o, {
+  const fields = (o.fields || []).map(f => f.id === 'sid' ? Object.assign({}, f, Records.limits()) : f);     // 학번 자릿수는 기록 관리 화면에서 정함
+  PadForm.open(Object.assign({}, o, { fields }), {
     activity(){ lastActivity = performance.now(); },
     submit: values => done({ type: 'form', values }),
     skip: () => done({ type: 'formSkip' })
@@ -453,6 +452,7 @@ function onOrientation(o){
 }
 
 function onButton(k, down){
+  if (RecordRoom.isOpen) return;
   if (k === 'HOME'){ homeHeld = down; if (down) homeDownAt = performance.now(); return; }
   if (k === 'CAL'){
     if (!down || !current || current.input === 'camera' || PadForm.isOpen) return;
@@ -564,17 +564,9 @@ window.addEventListener('message', e => {
     case 'exit': exitGame(); break;
     case 'activity': lastActivity = performance.now(); break;
     case 'pad': { const o = Object.assign({}, d); delete o.hub; delete o.type; padOverride = o; applyPad(); break; }
-    case 'score': saveScore(current.id, d.data); break;
+    case 'score': Records.add(current.id, d.data); break;
   }
 });
-
-function saveScore(id, data){
-  try{
-    const all = JSON.parse(store('hub-scores') || '[]');
-    all.push(Object.assign({ game: id, at: Date.now() }, data));
-    store('hub-scores', JSON.stringify(all));
-  }catch(e){}
-}
 
 /* ---------- 호환 모드: 마우스·키보드 게임에 조이콘 입력을 대신 넣어줌 ---------- */
 const KEYINFO = {
@@ -653,6 +645,7 @@ requestAnimationFrame(loop);
 /* ---------- 진행자용 키보드 ---------- */
 addEventListener('keydown', e => {
   if (current){ if (e.key === 'Escape') exitGame('홈으로 돌아왔습니다'); return; }
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); RecordRoom.open(games, sel, C.title); return; }
   if ($('#home').classList.contains('waiting')){
     if (e.key === 'Enter'){ e.preventDefault(); enterWithoutJoycon(); }
     return;
@@ -661,6 +654,7 @@ addEventListener('keydown', e => {
   if (m){ e.preventDefault(); move(m[0], m[1]); }
   else if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); launch(games[sel]); }
 });
+RecordRoom.onclose = () => select(sel);
 
 loadGames();
 setStatus();

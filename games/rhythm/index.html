@@ -105,8 +105,6 @@
 
   .rank-head{ display:flex; align-items:baseline; justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .rank-head h2{ font-family:var(--display); font-size:13px; letter-spacing:.24em; text-transform:uppercase; font-weight:600; }
-  .rank-head .clear{ background:none; border:0; color:var(--dim); cursor:pointer; font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-family:var(--display); }
-  .rank-head .clear:hover{ color:var(--right); }
   ol.rank{ list-style:none; margin-top:6px; }
   ol.rank li{ display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid rgba(30,36,48,.55); }
   ol.rank .n{ font-family:var(--display); font-size:13px; color:var(--dim); }
@@ -115,6 +113,7 @@
   ol.rank .who small{ display:block; color:var(--dim); font-size:11px; margin-top:2px; }
   ol.rank .pts{ font-family:var(--display); font-size:16px; font-weight:600; }
   ol.rank li:nth-child(1) .pts{ color:var(--gold); }
+  ol.rank li.me{ background:rgba(255,255,255,.1); box-shadow:0 0 0 8px rgba(255,255,255,.1); }
   .rank-empty{ color:var(--dim); font-size:13px; padding:26px 0; line-height:1.7; }
 
   .result-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); margin-top:22px; }
@@ -334,8 +333,7 @@
 
     <section>
       <div class="rank-head">
-        <h2>오늘의 기록</h2>
-        <button class="clear" id="clearRank">초기화</button>
+        <h2>순위</h2>
       </div>
       <ol class="rank" id="rankList"></ol>
       <div class="rank-empty" id="rankEmpty">아직 아무도 안 베었습니다.<br>첫 기록의 주인공이 되세요.</div>
@@ -368,13 +366,14 @@
       <div class="status">다음 사람 <span class="kbd">Space</span></div>
     </section>
     <section>
-      <div class="rank-head"><h2>오늘의 기록</h2></div>
+      <div class="rank-head"><h2>순위</h2></div>
       <ol class="rank" id="rankList2"></ol>
     </section>
   </div>
 </div>
 
 <script src="../../hub-sdk.js"></script>
+<script src="../../records.js"></script>
 <script src="../../joy-guide.js"></script>
 <script type="module">
 import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -748,7 +747,7 @@ function buildNotes(times){
 /* =========================================================
    준비 → 카운트다운 → 플레이
    ========================================================= */
-async function prepareGame(){
+async function prepareGame(){ mine=null;
   const btn=$('startBtn'), st=$('status');
   if(S.mode==='color' && (!S.target.L || !S.target.R)){
     st.className='status err'; st.textContent='도구 색을 먼저 잡아주세요.';
@@ -1516,15 +1515,13 @@ function updateModeUI(){
 /* =========================================================
    랭킹
    ========================================================= */
-let memRank=[];
-const loadRank=()=>{ try{ return JSON.parse(localStorage.getItem('beatslasher_rank')||'[]'); }catch(e){ return memRank; } };
-const saveRank=l=>{ memRank=l; try{ localStorage.setItem('beatslasher_rank', JSON.stringify(l)); }catch(e){} };
+let mine=null;                                       // 방금 등록한 기록
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderRank(){
-  const list=loadRank().sort((a,b)=>b.score-a.score).slice(0,10);
+  const list=Records.ranks('rhythm').slice(0,10);
   const html=list.map((r,i)=>`
-    <li><span class="n">${String(i+1).padStart(2,'0')}</span>
-    <span class="who">${esc(r.name)}<small>${r.acc}% · ${r.combo} combo</small></span>
+    <li${mine&&r.sid===mine.sid?' class="me"':''}><span class="n">${String(i+1).padStart(2,'0')}</span>
+    <span class="who">${esc(r.sid)}<small>${esc(r.info||'')}</small></span>
     <span class="pts">${r.score.toLocaleString()}</span></li>`).join('');
   $('rankList').innerHTML=html; $('rankList2').innerHTML=html;
   $('rankEmpty').style.display = list.length?'none':'block';
@@ -1600,16 +1597,8 @@ $('diff').addEventListener('click', e => {
 $('startBtn').addEventListener('click', prepareGame);
 $('startBtn').disabled = true;
 
-$('saveBtn').addEventListener('click', () => {
-  const list=loadRank();
-  list.push({ name:$('playerName').value.trim()||'익명', score:S.score, acc:S.lastAcc, combo:S.maxCombo, at:Date.now() });
-  saveRank(list); backToMenu();
-});
+$('saveBtn').addEventListener('click', () => saveResult($('playerName').value.replace(/\D/g,'')));
 $('againBtn').addEventListener('click', backToMenu);
-$('clearRank').addEventListener('click', () => {
-  if(confirm('오늘의 기록을 전부 지웁니다. 진행할까요?')){ saveRank([]); renderRank(); }
-});
-
 $('tuneTab').addEventListener('click', () => $('tune').classList.toggle('open'));
 $('offset').addEventListener('input', e => { S.offset=+e.target.value/1000; $('offLbl').textContent=e.target.value+' ms'; saveSetup(); });
 $('sens').addEventListener('input',   e => { S.sens=+e.target.value; $('sensLbl').textContent=(+e.target.value).toFixed(2); });
@@ -1640,17 +1629,12 @@ document.addEventListener('keydown', e => {
    게임 센터 연결 — 조이콘은 리모컨 역할 (A 시작, 결과 입력)
    ========================================================= */
 Hub.usesEscape = () => ['play','ready','tut','cal','autocal'].includes(S.screen);
-function saveResult(name){
-  const n = (name||'').trim() || '익명';
-  const list=loadRank();
-  list.push({ name:n, score:S.score, acc:S.lastAcc, combo:S.maxCombo, at:Date.now() });
-  saveRank(list);
-  Hub.submitScore({ name:n, score:S.score, acc:S.lastAcc, combo:S.maxCombo });
+function saveResult(sid){
+  if(Records.check(sid)){ $('playerName').focus(); return; }
+  mine=Records.add('rhythm',{ sid, score:S.score, info:`정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보` });
   backToMenu();
+  $('status').textContent=`${sid} 님은 ${mine.rank}위예요.${mine.up?'':` 내 최고 기록 ${mine.best.toLocaleString()}점.`} 다음 사람 들어오세요.`;
 }
-// 원래 PC 버튼도 같은 저장 경로를 쓰도록
-$('saveBtn').replaceWith($('saveBtn').cloneNode(true));
-$('saveBtn').addEventListener('click', () => saveResult($('playerName').value.replace(/\D/g,'')));
 
 Hub.on('button', b => {
   if(!b.down) return;

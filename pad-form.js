@@ -28,7 +28,7 @@
   const DIGITS = [...'1234567890'];
   const HANGUL = [DIGITS, [...'ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ'], [...'ㅁㄴㅇㄹㅎㅗㅓㅏㅣ'], [...'ㅋㅌㅊㅍㅠㅜㅡ'], [...'ㅃㅉㄸㄲㅆㅒㅖ']];
 
-  let box = null, def = null, cb = null, fields = [], fi = 0, rows = [], r = 0, c = 0, openedAt = 0;
+  let box = null, err = null, def = null, cb = null, fields = [], fi = 0, rows = [], r = 0, c = 0, openedAt = 0;
 
   function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 
@@ -42,13 +42,13 @@
     const line = el('div', 'fields');
     fields = (d.fields || []).map((f, i) => {
       const input = el('input');
-      input.placeholder = input.ariaLabel = f.label || f.id; input.autocomplete = 'off'; input.spellcheck = false;
+      input.placeholder = input.ariaLabel = (f.label || f.id) + (f.minlength && f.minlength === f.maxlength ? ` ${f.minlength}자리` : ''); input.autocomplete = 'off'; input.spellcheck = false;
       if (f.maxlength) input.maxLength = f.maxlength;
       input.addEventListener('focus', () => { if (fi !== i) setField(i); });
       const digits = f.inputmode === 'numeric';
       if (digits) input.inputMode = 'numeric';
       const clean = () => { const v = input.value.replace(/\D/g, ''); if (digits && v !== input.value) input.value = v; };
-      input.addEventListener('input', e => { cb.activity(); if (!e.isComposing) clean(); });
+      input.addEventListener('input', e => { cb.activity(); err.textContent = ''; if (!e.isComposing) clean(); });
       input.addEventListener('compositionend', () => setTimeout(clean));     // 한글 자판 상태로 친 글자도 지움
       input.addEventListener('keydown', e => {
         e.stopPropagation(); cb.activity();
@@ -61,7 +61,8 @@
       line.append(input);
       return { f, input, jamo: [] };
     });
-    card.append(line);
+    err = el('p', 'err'); err.setAttribute('role', 'alert');
+    card.append(line, err);
     card.append(el('div', 'keys'));
     card.append(el('p', 'tip', '스틱으로 고르고 A로 입력, B로 지우기. 노트북 키보드로 쳐도 됩니다.'));
     document.body.append(box);
@@ -97,13 +98,15 @@
     const F = fields[fi]; if (!F) return; sync(F);
     const text = compose([...F.jamo, ch]);
     if (F.f.maxlength && text.length > F.f.maxlength) return;
-    F.jamo.push(ch); F.input.value = text;
+    F.jamo.push(ch); F.input.value = text; err.textContent = '';
   }
   function erase(){ const F = fields[fi]; if (!F) return; sync(F); F.jamo.pop(); F.input.value = compose(F.jamo); }
   function next(){
     if (fi < fields.length - 1){ setField(fi + 1); return; }
     const values = {}; fields.forEach(F => values[F.f.id] = F.input.value.trim());
-    if (fields.length && !Object.values(values).some(Boolean)){ setField(0); return; }
+    if (fields.length && !Object.values(values).some(Boolean)){ setField(0); err.textContent = `${fields[0].f.label || '내용'}을 넣어 주세요`; return; }
+    const short = fields.findIndex(({ f }) => values[f.id].length < (f.minlength || 0));
+    if (short >= 0){ const f = fields[short].f; setField(short); err.textContent = f.minlength === f.maxlength ? `${f.label} ${f.minlength}자리를 모두 넣어 주세요` : `${f.label}을 ${f.minlength}자리 이상 넣어 주세요`; return; }
     cb.submit(values);
   }
 

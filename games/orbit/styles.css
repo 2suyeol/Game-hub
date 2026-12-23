@@ -44,3 +44,10 @@ button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inher
 .lead.is-near{border-color:#ff6a50;border-style:solid}.lead.is-near span{color:#ff8f78}
 .alert{position:absolute;left:50%;top:30%;transform:translateX(-50%);z-index:6;padding:12px 26px;border-radius:14px;background:#8e2415f0;color:#fff;font-weight:850;font-size:1.6rem;pointer-events:none;white-space:nowrap}.alert[hidden]{display:none}.alert.is-tip{background:#0d1b2be8;border:2px solid #b3ff8455;font-size:1.3rem;top:auto;bottom:90px}
 .hud>div>span{font-size:.95rem}
+/* 순위표: 시작 화면과 결과 화면의 오른쪽 */
+.board{position:absolute;right:24px;top:50%;transform:translateY(-50%);z-index:7;width:min(400px,calc(50% - 348px));padding:20px 18px;border:1px solid #b7d7ff25;border-radius:18px;background:linear-gradient(140deg,#10243bef,#091424ed);font-size:clamp(1rem,1.35vw,1.6rem);font-weight:700}
+.board[hidden]{display:none}.board h2{font-size:1.1em;margin:0 0 .6em;text-align:center}
+.board div{display:flex;gap:.7em;padding:.42em .6em;border-radius:.5em;font-variant-numeric:tabular-nums}.board div:nth-child(even){background:#ffffff0d}
+.board i{font-style:normal;color:var(--accent);min-width:1em}.board b{margin-left:auto}
+.board .me,.board .me i{background:var(--accent);color:#152411}
+@media(max-width:1180px){.board{display:none}}
