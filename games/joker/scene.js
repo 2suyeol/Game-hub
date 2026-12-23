@@ -14,8 +14,6 @@
   const MAPS = {
     heart: ['.rr..rr.','rwrrrrrr','rrrrrrrR','rrrrrrrR','.rrrrrR.','..rrrR..','...rR...'],
     lost:  ['.SS..SS.','S..SS..S','S......S','S......S','.S....S.','..S..S..','...SS...'],
-    flame: ['...o....','...oo...','..ooo.o.','.oooooo.','.ooyyoo.','ooyyyyoo','ooywwyoo','.oywwyo.','..oyyo..'],
-    ember: ['........','........','...S....','..S.S...','..S..S..','.S....S.','.S....S.','..S..S..','...SS...'],
     peek: ['...ssss.....','..sbbbbs....','.sbwwbbbs...','.sbwbbbbs...','.sbbbbbbs...','.sbbbbbbs...','..sbbbbs....','...sssstt...','......tttt..','.......tttt.','........ttt.','.........t..'],
     burn: ['.....o......','....oo......','....oyo.....','...oyyo.....','...oywo.....','....oo......','..ssssss....','..sSSSSs....','..rrrrrr....','..rrwwrr....','..rrrrrr....','..RRRRRR....'],
     swap: ['............','...g........','..ggggggg...','.ggggggggg..','..ggggggg...','...g........','........p...','...ppppppp..','..ppppppppp.','...ppppppp..','........p...','............'],
@@ -91,13 +89,14 @@
   }
   const itemPos = (who, i) => who === 'me' ? T([-.33, .33, -.48, .48, -.63, .63][i], .74) : [318 + i * 19, 117];   // 딜러 것은 하트 아래에 늘어놓음
   const DECK = [-.5, .42];
-  // 이미 나온 카드 자리: 오른쪽에 한 줄로. 장수가 많으면 겹쳐 놓음
-  const usedPos = (i, n) => [.42 + i * Math.min(.17, .5 / Math.max(1, n - 1)), .44];
+  const heartPos = (who, i) => who === 'me' ? [22 + i * 17, 251] : [318 + i * 17, 92];
 
   /* ---------- 화면 상태. game.js가 값을 바꾸면 그대로 그려짐 ---------- */
   const V = {
     S: null, stage: 0, focus: null, look: 0, face: 'idle', lean: 0, rise: 1, cracks: 0, dark: 0, shake: 0, flash: null, mood: 0, joy: 0,
-    fan: [], hero: null, handL: { x: 170, y: 138 }, handR: { x: 310, y: 138 }, deckN: 0, used: [], usedMax: 5, sparks: [], burn: 0, table: true
+    fan: [], hero: null, handL: { x: 170, y: 138 }, handR: { x: 310, y: 138 }, deckN: 0, sparks: [], burn: 0,
+    // 맞는 장면 (attacks.js): act 지금 움직이는 것, kick 딜러가 밀려나는 정도, mess 가면의 자국, screen 내 화면의 자국, ghost 아직 안 맞아서 남아 보이는 하트
+    act: null, kick: null, mess: null, screen: null, ghost: { me: 0, dl: 0 }, head: { x: 240, y: 74 }
   };
 
   function bust(t){
@@ -115,7 +114,9 @@
     c.fillStyle = '#c12447'; c.beginPath(); c.moveTo(cx, cy + 31); c.lineTo(cx - 12, cy + 25); c.lineTo(cx - 12, cy + 38); c.moveTo(cx, cy + 31); c.lineTo(cx + 12, cy + 25); c.lineTo(cx + 12, cy + 38); c.fill();
 
     // 가면
-    c.save(); c.translate(cx, cy + nod); c.rotate(V.lean * .006 + (hurt ? .12 : 0));
+    V.head = { x: cx, y: cy };
+    const K = V.kick, kq = K ? t - K.t0 : 9, kd = kq < 1.6 ? Math.exp(-kq * 4.4) * (calm ? .35 : 1) : 0, kw = kd * Math.cos(kq * 17);
+    c.save(); c.translate(cx + (kd ? K.x * kw : 0), cy + nod + (kd ? K.y * kd : 0)); c.rotate(V.lean * .006 + (kd ? K.r * kw : hurt ? .06 : 0)); if (kd && K.sq) c.scale(1 + K.sq * kw * .7, 1 - K.sq * kw);
     if (s === 2) for (const [d, col] of [[-1, '#8b1f55'], [1, '#c58f22']]){
       const sw = Math.sin(t * 1.7 + d) * 3; c.fillStyle = col; c.beginPath(); c.moveTo(d * 4, -22); c.quadraticCurveTo(d * 30, -52, d * (44 + sw), -12 + sw); c.quadraticCurveTo(d * 30, -24, d * 20, -8); c.fill();
       c.fillStyle = '#ffd84d'; c.beginPath(); c.arc(d * (44 + sw), -10 + sw, 3.6, 0, TAU); c.fill();
@@ -145,6 +146,7 @@
     if (s === 0){ c.fillStyle = 'rgba(38,130,92,.92)'; c.beginPath(); c.moveTo(-24, -14); c.quadraticCurveTo(0, -26, 24, -14); c.quadraticCurveTo(0, -4, -24, -14); c.fill(); c.fillStyle = '#123c2c'; c.fillRect(-21, -20, 42, 4); }
     if (s === 1){ c.fillStyle = '#332a3c'; c.fillRect(-19, -52, 38, 32); c.beginPath(); c.ellipse(0, -21, 31, 5, 0, 0, TAU); c.fill(); c.fillStyle = '#c58f22'; c.fillRect(-19, -30, 38, 5); c.fillStyle = '#5c4f68'; c.fillRect(-17, -51, 4, 20); }
     if (s === 2){ c.fillStyle = '#4c2468'; c.beginPath(); c.moveTo(-20, -17); c.quadraticCurveTo(0, -70, 20, -17); c.quadraticCurveTo(0, -26, -20, -17); c.fill(); c.fillStyle = '#ffd84d'; c.beginPath(); c.arc(0, -46, 4, 0, TAU); c.fill(); }
+    if (V.mess) Attacks.MESS[V.mess.k](c, V.mess.a, t);
     c.restore();
   }
   function glove(h, side){
@@ -181,15 +183,12 @@
     // 카드 더미
     if (V.deckN){ quad(DECK[0] + .02, DECK[1] + .03, .1, .13, 'rgba(0,0,0,.45)');
       for (let i = 0; i < V.deckN; i++){ const [x, y] = T(...DECK); c.save(); c.translate(0, -i * 2.4); quad(DECK[0], DECK[1], .1, .13, '#d9cba8'); quad(DECK[0], DECK[1] - .012, .092, .115, i === V.deckN - 1 ? '#7a1b40' : '#5a1230'); if (i === V.deckN - 1){ c.fillStyle = '#e0a52e'; c.beginPath(); c.ellipse(x, y - 1, 6, 4, 0, 0, TAU); c.fill(); } c.restore(); } }
-    // 이미 나온 카드
-    V.used.forEach((joker, i) => { const [u, v] = usedPos(i, V.usedMax); quad(u + .008, v + .02, .075, .1, 'rgba(0,0,0,.4)'); quad(u, v, .075, .1, joker ? '#d8274f' : '#efe4c8'); quad(u, v, .062, .082, joker ? '#1d0f2a' : '#f7eed6');
-      const [x, y] = T(u, v); c.fillStyle = joker ? '#ff4d7c' : '#e0a01f'; c.beginPath(); if (joker){ c.moveTo(x - 7, y + 1); c.lineTo(x - 7, y - 4); c.lineTo(x - 3, y - 1); c.lineTo(x, y - 5); c.lineTo(x + 3, y - 1); c.lineTo(x + 7, y - 4); c.lineTo(x + 7, y + 1); c.quadraticCurveTo(x, y + 6, x - 7, y + 1); } else c.ellipse(x, y, 7, 4.4, 0, 0, TAU); c.fill(); });
   }
-  function plaque(P, x, y, right){
-    if (!P) return; const n = P.max * 17 + 8 + P.cap * 15; const x0 = right ? x - n : x;
-    c.fillStyle = 'rgba(8,5,10,.78)'; box(c, x0, y - 12, n + 4, 24, 4); c.fill(); c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.stroke();
-    for (let i = 0; i < P.max; i++) sprite(i < P.hp ? 'heart' : 'lost', x0 + 12 + i * 17, y, 1.75);
-    for (let i = 0; i < P.cap; i++) sprite(i < P.heat ? 'flame' : 'ember', x0 + 16 + P.max * 17 + i * 15, y - (i < P.heat ? Math.abs(Math.sin(performance.now() / 160 + i)) * 1.5 : 0), 1.7);
+  function plaque(P, who){
+    if (!P) return; const [x, y] = heartPos(who, 0), x0 = x - 12, n = P.max * 17 + (P.power ? 24 : 8), hp = P.hp + V.ghost[who];
+    c.fillStyle = 'rgba(8,5,10,.78)'; box(c, x0, y - 12, n, 24, 4); c.fill(); c.strokeStyle = '#6a4a2a'; c.lineWidth = 1; c.stroke();
+    for (let i = 0; i < P.max; i++) sprite(i < hp ? 'heart' : 'lost', x + i * 17, y, 1.75);
+    if (P.power) sprite('red', x + P.max * 17 - 1, y, 1.4 + Math.sin(performance.now() / 120) * .12);      // 빨간 칩을 걸어 둔 상태
   }
   function chain(a, b){ c.strokeStyle = '#c9ccd4'; c.lineWidth = 2.4; c.setLineDash([4, 2]); c.beginPath(); c.moveTo(a.x + 8, a.y); c.quadraticCurveTo((a.x + b.x) / 2, a.y + 16, b.x - 8, b.y); c.stroke(); c.setLineDash([]); }
 
@@ -210,6 +209,8 @@
     const h = V.hero;
     if (h){ drawCard(h.x, h.y, h.k, h.flip, h.joker, h.rot || 0, h.flip > .5 ? 14 : 0);
       if (V.burn > 0) for (let i = 0; i < 16; i++){ const a = ((i * 37) % 60 - 30) * h.k, q = (t * 1.6 + i * .13) % 1; c.fillStyle = ['#ffe07a', '#ff8a2a', '#d8274f'][i % 3]; c.globalAlpha = (1 - q) * V.burn; c.beginPath(); c.arc(h.x + a, h.y + 40 * h.k - q * 90 * h.k, (1 - q) * 9 * h.k + 1, 0, TAU); c.fill(); c.globalAlpha = 1; } }
+    if (V.act){ const q = ms - V.act.t0; V.act.A.draw(c, q, { ...V.act.E, t }); c.globalAlpha = 1; }
+    if (V.mess && (V.mess.a -= dt * .3) <= 0) V.mess = null;
     for (let i = V.sparks.length - 1; i >= 0; i--){ const p = V.sparks[i]; p.life -= dt; if (p.life <= 0){ V.sparks.splice(i, 1); continue; } p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; c.fillStyle = p.color; c.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
 
     // 빛: 전등 아래만 밝고 가장자리는 어두움
@@ -218,8 +219,9 @@
     c.globalCompositeOperation = 'multiply'; c.globalAlpha = lamp; c.fillStyle = L; c.fillRect(0, 0, W, H);
     c.globalCompositeOperation = 'lighter'; c.globalAlpha = .1 * lamp; c.fillStyle = '#ffdf9a'; c.beginPath(); c.moveTo(214, 0); c.lineTo(266, 0); c.lineTo(420, 270); c.lineTo(60, 270); c.fill();
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-    if (V.rise > .02 && S){ plaque(S.dl, 306, 92); S.dl.items.forEach((it, i) => sprite(it, ...itemPos('dl', i), 1.4)); }
-    if (S) plaque(S.me, 10, 251);
+    if (V.screen){ Attacks.SCREEN[V.screen.k](c, V.screen.a, V.screen.seed); if ((V.screen.a -= dt * .62) <= 0) V.screen = null; }
+    if (V.rise > .02 && S){ plaque(S.dl, 'dl'); S.dl.items.forEach((it, i) => sprite(it, ...itemPos('dl', i), 1.4)); }
+    if (S) plaque(S.me, 'me');
     if (V.flash){ V.flash.a -= dt * 2.6; if (V.flash.a <= 0) V.flash = null; else { c.globalAlpha = V.flash.a * (calm ? .35 : .75); c.fillStyle = V.flash.color; c.fillRect(0, 0, W, H); c.globalAlpha = 1; } }
     if (V.dark > 0){ c.globalAlpha = V.dark; c.fillStyle = '#050208'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
 
@@ -233,5 +235,5 @@
   }
   function sparks(x, y, color, n = 22){ for (let i = 0; i < n; i++){ const a = Math.random() * TAU, s = 40 + Math.random() * 130; V.sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 70, life: .5 + Math.random() * .5, s: 2 + (Math.random() * 2 | 0), color: Array.isArray(color) ? color[i % color.length] : color }); } }
 
-  window.Scene = { V, draw, sparks, T, DECK, usedPos, itemPos, sprites, W, H };
+  window.Scene = { V, draw, sparks, T, DECK, itemPos, heartPos, sprites, mask, drawCard, W, H };
 })();

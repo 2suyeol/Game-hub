@@ -1,10 +1,10 @@
 /*
  * game.js — 조커 룰렛의 진행과 조작
- * 흐름: 시작 화면 → 연습 → 딜러 1 → (두 배 도전?) → 딜러 2 → (두 배 도전?) → 딜러 3 → 기록
+ * 흐름: 시작 화면 → 연습 → 딜러 1 → 딜러 2 → 딜러 3 → 기록. 이기면 바로 다음 딜러로 넘어감
  */
 (function(){
   const R = Rules, V = Scene.V, $ = id => document.getElementById(id);
-  const TURN_SEC = 12, CHOICE_SEC = 15;          // 이 안에 안 고르면 저절로 넘어감 (줄이 밀리지 않게)
+  const TURN_SEC = 12, INTRO_SEC = 8;            // 이 안에 안 고르면 저절로 넘어감 (줄이 밀리지 않게)
   const RANK_KEY = 'joker_rank';
   const LIFT = { deg: 24, ms: 260 };             // 조이콘을 이만큼 빨리 들어 올리면 뒤집기
   const fmt = n => Math.round(n).toLocaleString();
@@ -40,30 +40,30 @@
   let S = null, scene = 'menu', since = performance.now(), mine = null, chipShown = 0;
   const go = s => { scene = s; since = performance.now(); };
   function say(text, big){ const p = $('say').firstElementChild; p.textContent = text || ''; p.classList.toggle('big', !!big); }
-  function gain(text, color){ const g = $('gain'); g.textContent = text; g.style.color = color; g.classList.remove('go'); void g.offsetWidth; g.classList.add('go'); }
+  function gain(text, color, pos = ''){ const g = $('gain'); g.textContent = text; g.style.color = color; g.className = 'shade ' + pos; void g.offsetWidth; g.classList.add('go'); }
   function hud(on){
     for (const id of ['chips', 'who', 'dlName', 'meName']) $(id).hidden = !on;
     if (!on) for (const id of ['count', 'keys', 'fuse', 'pickDl', 'pickMe']) $(id).hidden = true;
   }
+  // 금화와 조커가 몇 장인지는 섞기 전에만 보여줌. 여기에는 돋보기로 내가 본 카드만 적음
   function count(){
-    $('count').hidden = !S || !S.start; if (!S || !S.start) return;
-    $('count').innerHTML = `섞은 카드<br><i class="g">금화 ${S.start.gold}</i> · <i class="j">조커 ${S.start.joker}</i>` + (S.me.known === null ? '' : `<br>맨 위는 ${S.me.known ? '<i class="j">조커!</i>' : '<i class="g">금화!</i>'}`);
+    const k = S && S.me ? S.me.known : null; $('count').hidden = k === null;
+    if (k !== null) $('count').innerHTML = `맨 위는<br>${k ? '<i class="j">조커!</i>' : '<i class="g">금화!</i>'}`;
   }
-  function sync(flying){ V.S = S; V.deckN = S.deck.length; V.used = flying ? S.used.slice(0, -1) : S.used;   // flying: 방금 뒤집은 카드는 아직 공중에 있음
-    V.cracks = S.dl.max - S.dl.hp; count(); }
+  function sync(){ V.S = S; V.deckN = S.deck.length; V.cracks = S.dl.max - S.dl.hp - V.ghost.dl; count(); }
   function panel(html, low){ const p = $('panel'); p.hidden = !html; p.classList.toggle('low', !!low); p.innerHTML = html || ''; }
 
   /* ---------- 카드 움직임 ---------- */
   const deckPos = () => { const [x, y] = Scene.T(...Scene.DECK); return { x, y: y - V.deckN * 2.4 }; };
   async function shuffleIn(){
     const cards = [...Array(S.start.gold).fill(false), ...Array(S.start.joker).fill(true)], n = cards.length, gap = Math.min(46, 330 / n);
-    V.deckN = 0; V.used = []; V.usedMax = n; V.S = S; $('count').hidden = true;
+    V.deckN = 0; V.S = S; $('count').hidden = true;
     V.fan = cards.map(joker => ({ x: 240, y: 118, k: .3, flip: 1, joker }));
     Sound.slide();
     await Promise.all(V.fan.map((f, i) => tween(f, { x: 240 + (i - (n - 1) / 2) * gap, y: 176, k: .68 }, 380)));
     $('say').firstElementChild.classList.add('big'); $('say').firstElementChild.innerHTML = `<span class="g">금화 ${S.start.gold}장</span> · <span class="j">조커 ${S.start.joker}장</span>`;
-    await wait(1500);
-    await Promise.all(V.fan.map(f => tween(f, { flip: 0 }, 260))); Sound.shuffle();
+    await wait(1900);
+    say(''); await Promise.all(V.fan.map(f => tween(f, { flip: 0 }, 260))); Sound.shuffle();
     for (let r = 0; r < 3; r++){
       const xs = V.fan.map(f => f.x).sort(() => Math.random() - .5);
       await Promise.all(V.fan.map((f, i) => tween(f, { x: xs[i], y: 176 + (i % 2 ? 9 : -9) }, 170)));
@@ -75,7 +75,7 @@
   async function deal(first){
     const got = R.deal(S); say(first ? '' : '카드를 다시 섞어요. 내 차례부터!');
     if (!first) await wait(500);
-    V.used = []; V.deckN = 0;
+    V.deckN = 0;
     const mineItems = S.me.items, theirs = S.dl.items; S.me.items = mineItems.slice(0, mineItems.length - got.me.length); S.dl.items = theirs.slice(0, theirs.length - got.dl.length);
     await quietRestore(shuffleIn(), () => { S.me.items = mineItems; S.dl.items = theirs; });
     for (let i = 0; i < Math.max(got.me.length, got.dl.length); i++){
@@ -89,31 +89,44 @@
 
   // 카드 뒤집기: 더미에서 떠올라 고른 쪽으로 가서, 잠깐 뜸을 들이고 뒤집힘
   async function reveal(who, target){
-    const joker = S.deck[0], d = deckPos(), toMe = target === 'me', odds = R.jokers(S) / S.deck.length;
+    const joker = S.deck[0], d = deckPos(), toMe = target === 'me';
     V.focus = target; V.deckN--; V.hero = { x: d.x, y: d.y, k: .3, flip: 0, joker, rot: 0 }; Sound.slide();
     if (who === 'dl') quiet(tween(V.handL, { x: d.x + 8, y: d.y - 8 }, 160).then(() => tween(V.handL, HOME.L, 300)));
     await tween(V.hero, toMe ? { x: 240, y: 158, k: 1.32 } : { x: 240, y: 152, k: .88 }, 420);
-    if (odds > 0 && odds < 1){ Sound.heart(); await wait(who === 'me' ? 460 : 380); if (odds >= .5){ Sound.heart(); await wait(340); } }
+    Sound.heart(); await wait(who === 'me' ? 440 : 360); if (Math.random() < .4){ Sound.heart(); await wait(320); }      // 뜸 들이기는 아무렇게나: 남은 카드의 힌트가 되지 않게
     Sound.snap(); await tween(V.hero, { flip: 1 }, 190);
     const res = R.flip(S, who, target), h = V.hero;
-    if (joker){
-      Sound.joker(); V.shake = 14; V.flash = { color: '#ff1f55', a: 1 }; V.mood = 1; Scene.sparks(h.x, h.y, ['#ff3b6e', '#8b1f55', '#ffd84d']);
-      const extra = res.dmg > 1 ? ` 기세까지 실려 하트 ${res.dmg}개!` : '';
-      if (toMe){ V.face = 'laugh'; Sound.laugh(); say('조커! 내 하트가 깎였어요.' + extra); gain('−' + '♥'.repeat(res.dmg), '#ff4d7c'); await wait(560); Sound.hurt(); V.dark = 1; sync(true); await wait(300); Sound.heart(); await tween(V, { dark: 0 }, 620); }
-      else { V.face = 'hurt'; Sound.hurt(); say(who === 'me' ? '조커! 딜러의 하트를 깎았어요.' + extra : '딜러가 스스로 조커를 뒤집었어요!'); if (res.chips) gain('+' + fmt(res.chips), '#ffc95c'); sync(true); await wait(1050); }
-    } else {
-      Sound.coin(toMe && who === 'me' ? Math.min(3, S.streak) : 1); Scene.sparks(h.x, h.y, ['#ffe07a', '#f0b93a', '#fff3c4'], 14);
-      if (who === 'me' && toMe){ say(`금화! 기세가 오르고 한 번 더 해요.${S.streak > 1 ? ` 연속 ${S.streak}번` : ''}`); gain('+' + fmt(res.chips), '#ffc95c'); }
-      else if (who === 'me') say(S.dl.cap ? '금화를 딜러에게 줘 버렸어요. 딜러의 기세가 올라요.' : '금화였어요. 딜러에게 차례만 넘어가요.');
-      else if (toMe){ V.face = 'idle'; say('금화가 왔어요! 내 기세가 올라요.'); }
+    if (joker) await strike(who, target, res);
+    else {
+      Sound.coin(toMe && who === 'me' ? S.streak : 1); Scene.sparks(h.x, h.y, ['#ffe07a', '#f0b93a', '#fff3c4'], 14);
+      if (who === 'me' && toMe){ say(S.streak > 1 ? `금화 연속 ${S.streak}번! 칩을 더 많이 얻고 한 번 더 해요.` : '금화! 칩을 얻고 한 번 더 해요.'); gain('+' + fmt(res.chips), '#ffc95c'); }
+      else if (who === 'me') say('금화였어요. 차례가 딜러에게 넘어가요.');
+      else if (toMe) say('딜러가 금화를 넘겼어요. 이제 내 차례!');
       else { V.face = 'smile'; say('딜러가 금화를 뒤집고 한 번 더 해요.'); }
-      sync(true); await wait(820);
+      sync(); await wait(820);
+      await tween(h, toMe ? who === 'me' ? { x: 34, y: 22, k: .1 } : { x: 240, y: 300, k: .5 } : { x: 310, y: 130, k: .12 }, 240);      // 금화는 받은 쪽이 챙겨 감
     }
-    const u = Scene.T(...Scene.usedPos(S.used.length - 1, V.usedMax));
-    await tween(h, { x: u[0], y: u[1], k: .28 }, 230);
-    V.hero = null; V.mood = 0; V.face = 'idle'; V.focus = null; V.used = S.used;
+    V.hero = null; V.mood = 0; V.face = 'idle'; V.focus = null;
     if (res.skipped && S.me.hp > 0 && S.dl.hp > 0){ Sound.chain(); say(who === 'me' ? '딜러는 수갑 때문에 쉬어요. 다시 내 차례!' : '나는 수갑 때문에 쉬어요. 다시 딜러 차례!'); await wait(1000); }
     return res;
+  }
+  // 조커: 카드에서 무언가 튀어나와 받은 쪽을 때림. 두 배로 아플 때는 두 번 맞음
+  async function strike(who, target, res){
+    const h = V.hero, toMe = target === 'me'; V.ghost[target] = res.dmg;
+    Sound.joker(); V.shake = 5; V.flash = { color: '#ff1f55', a: .55 }; V.mood = 1; Scene.sparks(h.x, h.y, ['#ff3b6e', '#8b1f55', '#ffd84d'], 14); say('조커!');
+    for (let n = 0; n < res.dmg; n++){
+      const A = Attacks.LIST[Attacks.next()], sh = A.shift || 0;
+      await tween(h, toMe ? { x: 240 + sh * .5, y: 128, k: .95 } : { x: 240 + sh, y: 180, k: .8 }, n ? 180 : 300);
+      say(A.text); Sound[A.start]();
+      V.act = { A, t0: performance.now(), E: { me: toMe, x: h.x, y: h.y - 6, tx: toMe ? 240 : V.head.x, ty: toMe ? 132 : V.head.y - 4 } };
+      await wait(A.hit);
+      const now = performance.now(), left = --V.ghost[target], [hx, hy] = Scene.heartPos(target, S[target].hp + left);
+      Sound[A.sound](); Sound.hurt(); V.shake = toMe ? 20 : 12; V.flash = { color: toMe ? '#ff1f55' : '#fff3d0', a: toMe ? .5 : .28 }; Scene.sparks(hx, hy, ['#d8274f', '#ff7d9c', '#7d1230'], 16);
+      if (toMe){ V.face = 'laugh'; Sound.laugh(); V.screen = { k: A.screen, a: 1, seed: Math.random() * 6 }; gain('−♥', '#ff4d7c', 'mine'); }
+      else { V.face = 'hurt'; V.kick = { ...A.kick, t0: now / 1000 }; V.mess = { k: A.mess, a: 1 }; Scene.sparks(V.head.x, V.head.y, ['#ffe07a', '#ffffff', '#f0b93a'], 12); quiet(hands({ x: 158, y: 112 }, { x: 322, y: 112 }, 90).then(() => hands(HOME.L, HOME.R, 420))); if (res.chips) gain('+' + fmt(R.CHIP.hit), '#ffc95c', 'side'); }
+      sync(); await wait(A.dur - A.hit); V.act = null;
+    }
+    quiet(tween(h, { k: .04 }, 200)); await wait(toMe ? 420 : 260);
   }
   async function useItem(who, i){
     const it = S[who].items[i], top = S.deck[0], d = deckPos(), me = who === 'me', name = R.ITEMS[it].name, res = R.use(S, who, i);
@@ -122,7 +135,7 @@
     if (!me){ quiet(tween(V.handR, { x: 330, y: 138 }, 160).then(() => tween(V.handR, HOME.R, 260))); await wait(420); }
     if (it === 'peek'){
       V.deckN--; V.hero = { x: d.x, y: d.y, k: .3, flip: 0, joker: top }; Sound.slide();
-      if (me){ await tween(V.hero, { x: 240, y: 170, k: 1.1 }, 300); Sound.snap(); await tween(V.hero, { flip: 1 }, 180); say(top ? '맨 위 카드는 조커예요. 딜러에게 넘기면 딱이죠!' : '맨 위 카드는 금화예요. 내가 뒤집으면 이득!'); await wait(1150); await tween(V.hero, { flip: 0 }, 160); }
+      if (me){ await tween(V.hero, { x: 240, y: 170, k: 1.1 }, 300); Sound.snap(); await tween(V.hero, { flip: 1 }, 180); say(top ? '맨 위 카드는 조커예요!' : '맨 위 카드는 금화예요!'); await wait(1150); await tween(V.hero, { flip: 0 }, 160); }
       else { await tween(V.hero, { x: 240, y: 96, k: .62 }, 320); V.face = 'smile'; say('딜러가 맨 위 카드를 훔쳐보고 웃어요…'); await wait(950); }
       await tween(V.hero, { x: d.x, y: d.y, k: .3 }, 240); V.hero = null;
     } else if (it === 'burn'){
@@ -133,12 +146,12 @@
       say(`맨 위 카드가 반대로 바뀌었어요.${me && S.me.known !== null ? ` 이제 ${S.me.known ? '조커' : '금화'}예요!` : ''}`); await wait(750); await tween(V.hero, { x: d.x, y: d.y, k: .3 }, 220); V.hero = null;
     } else if (it === 'heal'){ Sound.coin(2); gain('+♥', '#7ed36b'); sync(); await wait(700); }
     else if (it === 'cuff'){ Sound.chain(); if (!me) say('딜러가 수갑을 채웠어요. 다음 내 차례는 쉬어요.'); await wait(900); }
-    else if (it === 'red'){ Sound.fire(); say(me ? '기세가 올랐어요. 다음 조커는 더 아파요!' : '딜러의 기세가 올랐어요. 조심하세요!'); await wait(850); }
+    else if (it === 'red'){ Sound.fire(); say(me ? '빨간 칩을 걸었어요. 이번에 조커가 나오면 두 배!' : '딜러가 빨간 칩을 걸었어요. 이번 조커는 두 배로 아파요!'); await wait(850); }
     sync(); if (S.deck.length === 0) await wait(250);
   }
 
   /* ---------- 고르기 ---------- */
-  // mode 'turn': 위·아래로 상대를, 좌우로 아이템을 고름 / 'two': 좌우로 둘 중 하나 / 'ok': A만
+  // mode 'turn': 위·아래로 상대를, 좌우로 아이템을 고름 / 'ok': A만
   function ask(mode, sec, opt = {}){
     return new Promise((ok, no) => { waiting = { mode, ok, no, ...opt, sel: opt.sel ?? null, until: sec ? performance.now() + sec * 1000 : 0, sec, tick: 0, from: performance.now() }; paint(); });
   }
@@ -150,11 +163,10 @@
       V.focus = w.sel; $('pickDl').hidden = $('pickMe').hidden = false; $('pickDl').classList.toggle('on', w.sel === 'dl'); $('pickMe').classList.toggle('on', w.sel === 'me');
       $('keys').hidden = false; $('keys').innerHTML = '<kbd>▲▼</kbd>누가 받을지<br>' + (S.me.items.length ? '<kbd>◀▶</kbd>아이템<br>' : '') + '<kbd>A</kbd>' + (hasMotion && typeof w.sel !== 'number' ? '또는 휙 들기' : '결정');
       if (typeof w.sel === 'number'){ const it = R.ITEMS[S.me.items[w.sel]]; say(`${it.name}: ${it.text}` + (R.canUse(S, 'me', S.me.items[w.sel]) ? '' : '\n지금은 쓸 수 없어요')); }
-      else if (w.sel) say(w.sel === 'me' ? (w.tut || '금화면 기세 +1과 한 번 더, 조커면 내 하트 −1') : (w.tut || `조커면 딜러 하트 −${1 + S.me.heat}, ${S.dl.cap ? '금화면 딜러 기세 +1' : '금화면 차례가 넘어가요'}`));
+      else if (w.sel) say(w.sel === 'me' ? (w.tut || `금화면 칩 +${fmt(R.CHIP.gold * Math.min(S.streak + 1, R.CHIP.streakMax))}, 조커면 내 하트 −${S.me.power ? 2 : 1}`) : (w.tut || `조커면 딜러 하트 −${S.me.power ? 2 : 1}, 금화면 딜러 차례`));
       else say(w.tut || '내 차례예요. 이 카드를 누가 받을까요?');
     }
     if (w.must) JoyGuide.show(w.sel === w.must ? { tap: 'A', at: 'right', size: 40 } : { stick: w.must === 'me' ? 'down' : 'up', at: 'right', size: 40 });
-    if (w.mode === 'two') document.querySelectorAll('.opts button').forEach((b, i) => b.classList.toggle('on', i === w.sel));
   }
   function key(k){
     const w = waiting, now = performance.now();
@@ -163,11 +175,6 @@
     if (scene === 'rank'){ if (k === 'A' && now - since > 600) menu(); return; }
     if (!w || k === 'A' && now - w.from < 180) return;          // 앞 장면에서 누른 A가 넘어오지 않게. 방향은 바로 받음
     if (w.mode === 'ok'){ if (k === 'A' && now - w.from > 500){ Sound.pick(); done(); } return; }
-    if (w.mode === 'two'){
-      if (k === 'LEFT' || k === 'RIGHT'){ w.sel = k === 'LEFT' ? 0 : 1; Sound.move(); paint(); }
-      else if (k === 'A' && w.sel !== null && now - w.from > 600){ Sound.pick(); done(w.sel); }
-      return;
-    }
     if (k === 'UP' || k === 'DOWN'){ w.sel = k === 'UP' ? 'dl' : 'me'; V.look = 0; Sound.move(); paint(); }
     else if ((k === 'LEFT' || k === 'RIGHT') && S.me.items.length){
       const o = ITEM_ORDER(S.me.items.length), d = k === 'LEFT' ? -1 : 1; let p = o.indexOf(w.sel);
@@ -194,7 +201,7 @@
 
   /* ---------- 한 딜러와의 승부 ---------- */
   async function match(stage){
-    R.newMatch(S, stage); V.stage = stage; V.S = S; V.cracks = 0; V.face = 'idle'; V.used = []; V.deckN = 0; V.focus = null; V.lean = 0; S.start = null; count();
+    R.newMatch(S, stage); V.stage = stage; V.S = S; V.cracks = 0; V.face = 'idle'; V.deckN = 0; V.focus = null; V.lean = 0; V.mess = V.kick = null; V.ghost = { me: 0, dl: 0 }; S.start = null; count();
     const g = R.STAGES[stage]; hud(true); $('whoN').textContent = g.name; $('whoS').textContent = `딜러 ${stage + 1} / ${R.STAGES.length}`;
     Sound.playMusic(stage); V.rise = 0; V.dark = .6; say(''); quiet(tween(V, { dark: 0 }, 500)); await tween(V, { rise: 1 }, 700); V.face = 'smile'; say(`${g.name}의 하트 ${g.hp}개를 모두 없애면 이겨요.`); await wait(1500); V.face = 'idle';
     if (stage) await itemIntro(stage);
@@ -219,9 +226,9 @@
   }
   async function itemIntro(stage){
     const old = stage > 1 ? R.STAGES[stage - 1].pool : [], fresh = R.STAGES[stage].pool.filter(k => !old.includes(k));
-    panel(`<h2>${stage > 1 ? '새 아이템이 나와요' : '이제 아이템을 써요'}</h2><div class="items">${fresh.map(k => `<div><canvas data-k="${k}" width="12" height="12"></canvas><b>${R.ITEMS[k].name}</b><span>${R.ITEMS[k].text}</span></div>`).join('')}</div><p><kbd>◀▶</kbd>로 골라 <kbd>A</kbd>로 써요. 여러 개 써도 내 차례는 그대로예요.\n딜러도 아이템을 씁니다.${stage === 1 ? ' 이제 딜러도 금화를 받으면 기세가 올라요.' : ''}</p><p><kbd>A</kbd>계속</p>`);
+    panel(`<h2>${stage > 1 ? '새 아이템이 나와요' : '이제 아이템을 써요'}</h2><div class="items">${fresh.map(k => `<div><canvas data-k="${k}" width="12" height="12"></canvas><b>${R.ITEMS[k].name}</b><span>${R.ITEMS[k].text}</span></div>`).join('')}</div><p><kbd>◀▶</kbd>로 골라 <kbd>A</kbd>로 써요. 여러 개 써도 내 차례는 그대로예요.\n딜러도 아이템을 씁니다.</p><p><kbd>A</kbd>계속</p>`);
     $('panel').querySelectorAll('canvas').forEach(c => c.getContext('2d').drawImage(Scene.sprites[c.dataset.k], 0, 0));
-    say(''); await ask('ok', 14); panel('');
+    say(''); await ask('ok', INTRO_SEC); panel('');
   }
 
   /* ---------- 연습: 바로 직접 해보고, 동작은 조이콘 그림(joy-guide.js)으로 알려줌 ---------- */
@@ -233,18 +240,18 @@
     R.newMatch(S, 0); S.dl.hp = S.dl.max = 3; S.deck = L.deck; S.start = { gold: L.gold, joker: L.joker }; S.chips = 0; return L.mine;
   }
   async function tutorial(){
-    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; const mineN = rig(); sync(); V.deckN = 0; V.used = []; $('count').hidden = true; $('tut').hidden = false;
+    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; const mineN = rig(); sync(); V.deckN = 0; $('tut').hidden = false;
     await shuffleIn();
-    const steps = Array.from({ length: mineN }, (_, i) => ['me', i ? '아직 금화가 더 많아요. 한 번 더 뒤집기' : '금화가 더 많아요. 내가 뒤집기', '금화! 불꽃이 켜지고 한 번 더 해요']);
-    steps.push(['dl', '이제 조커가 절반이에요. 딜러에게 넘기기', '조커! 받은 쪽은 하트를 잃어요']);
+    const steps = Array.from({ length: mineN }, (_, i) => ['me', i ? '아직 금화가 더 많아요. 한 번 더 뒤집기' : '금화가 더 많았어요. 내가 뒤집기', '']);
+    steps.push(['dl', '금화가 줄었어요. 이번엔 딜러에게 넘기기', '조커를 받은 쪽은 하트를 잃어요']);
     for (const [must, text, after] of steps){
-      const a = await ask('turn', 0, { must, tut: text }); JoyGuide.hide(); await reveal('me', a.target); say(after); await wait(1700);
+      const a = await ask('turn', 0, { must, tut: text }); JoyGuide.hide(); await reveal('me', a.target); if (after){ say(after); await wait(1500); }
     }
-    $('tut').hidden = true; say('상대의 하트를 먼저 없애면 이겨요!'); Sound.win(); await wait(1700);
+    $('tut').hidden = true; say('몇 장인지는 처음에만 보여줘요. 잘 외워 두세요!'); Sound.win(); await wait(2200);
     endTutorial();
   }
   function endTutorial(){ tutoring = false; $('tut').hidden = true; JoyGuide.hide(); }
-  function clean(){ V.hero = null; V.fan = []; V.burn = 0; V.mood = 0; V.dark = 0; V.face = 'idle'; V.focus = null; V.lean = 0; V.handL = { ...HOME.L }; V.handR = { ...HOME.R }; panel(''); say(''); }
+  function clean(){ V.hero = null; V.fan = []; V.burn = 0; V.mood = 0; V.dark = 0; V.face = 'idle'; V.focus = null; V.lean = 0; V.act = V.kick = V.mess = V.screen = null; V.ghost = { me: 0, dl: 0 }; V.handL = { ...HOME.L }; V.handR = { ...HOME.R }; panel(''); say(''); }
   function skipTutorial(){ if (!tutoring) return; endTutorial(); cancel(); clean(); hud(false); play(); }
 
   /* ---------- 전체 흐름 ---------- */
@@ -253,17 +260,12 @@
     S = R.newGame(memo('first')); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
     for (let st = 0; st < R.STAGES.length; st++){
       if (!await match(st)){
-        const { before } = R.lose(S); V.face = 'laugh'; Sound.lose(); Sound.laugh(); say(''); await wait(900);
-        await finish('하트가 모두 떨어졌어요', st && before ? `두 배 도전에 실패해 칩이 ${fmt(before)}에서 절반이 됐어요.` : '나온 카드를 세면 남은 카드를 알 수 있어요. 다시 도전해 보세요!', cleared); return;
+        V.face = 'laugh'; Sound.lose(); Sound.laugh(); say(''); await wait(900);
+        await finish('하트가 모두 떨어졌어요', cleared ? `딜러 ${cleared}명을 이겼어요.` : '처음에 보여주는 장수를 외워 두면 유리해요.', cleared); return;
       }
-      cleared++; const w = R.win(S); V.face = 'hurt'; say(''); V.cracks = 5; Sound.win(); V.shake = 10; Scene.sparks(240, 80, ['#ffe07a', '#f0b93a', '#ff3b6e'], 40); await wait(700); quiet(tween(V, { rise: 0 }, 700));
-      gain(st ? '칩 2배!' : '이겼어요!', '#ffc95c'); await wait(1100);
-      if (st === R.STAGES.length - 1){ await finish('하우스를 이겼어요!', `세 딜러를 모두 쓰러뜨렸어요. 이긴 보너스 ${fmt(w.bonus)}에 두 배까지!`, cleared); return; }
-      const next = R.STAGES[st + 1];
-      go('choice');
-      panel(`<h2>${eul(R.STAGES[st].name)} 이겼어요!</h2><div class="num">칩 ${fmt(S.chips)}</div><div class="opts"><button data-i="0"><b>◀ 챙기고 끝내기</b><span>칩 ${fmt(S.chips)}개를 기록해요</span></button><button class="hot" data-i="1"><b>두 배 도전 ▶</b><span>${next.name} (하트 ${next.hp}개)<br>이기면 2배, 지면 절반</span></button></div>`);
-      const c = await ask('two', CHOICE_SEC); panel(''); go('play');
-      if (c !== 1){ await finish('칩을 챙겼어요', `딜러 ${cleared}명을 이기고 일어났어요.`, cleared); return; }
+      cleared++; const bonus = R.win(S), last = st === R.STAGES.length - 1; V.face = 'hurt'; say(''); V.cracks = 5; Sound.win(); V.shake = 10; Scene.sparks(240, 80, ['#ffe07a', '#f0b93a', '#ff3b6e'], 40); await wait(700); quiet(tween(V, { rise: 0 }, 700));
+      gain('이겼어요! +' + fmt(bonus), '#ffc95c', 'top'); if (!last) say(`다음은 ${R.STAGES[st + 1].name}!`); await wait(1300);
+      if (last) await finish('하우스를 이겼어요!', '세 딜러를 모두 쓰러뜨렸어요.', cleared);
     }
   })());
   async function finish(title, text, cleared){
@@ -288,8 +290,8 @@
   }
   function rank(){ go('rank'); const t = table(6); panel(`<h2>${t.at ? `${esc(mine.name)} 님은 ${t.at}위` : '칩 ' + fmt(S.chips)}</h2>${t.html}<p><kbd>A</kbd>처음으로</p>`); Hub.setPad('dpad'); }
   function menu(){
-    cancel(); endTutorial(); clean(); hud(false); Sound.stopMusic(); go('menu'); mine = null; S = null; V.S = null; V.stage = Math.floor(Math.random() * 3); V.rise = 1; V.cracks = 0; V.deckN = 0; V.used = [];
-    panel(`<h1>조커 룰렛</h1><p>조커는 딜러에게, 금화는 나에게.\n카드를 세고 배짱을 부려 칩을 모으세요.</p>${table(3).html}<p><kbd>A</kbd>시작</p>`, true); Hub.setPad('dpad');
+    cancel(); endTutorial(); clean(); hud(false); Sound.stopMusic(); go('menu'); mine = null; S = null; V.S = null; V.stage = Math.floor(Math.random() * 3); V.rise = 1; V.cracks = 0; V.deckN = 0;
+    panel(`<h1>조커 룰렛</h1><p>조커는 딜러에게, 금화는 나에게.\n몇 장인지는 처음에만 보여줘요. 잘 외워 두세요!</p>${table(3).html}<p><kbd>A</kbd>시작</p>`, true); Hub.setPad('dpad');
   }
 
   /* ---------- 입력 ---------- */
@@ -306,7 +308,6 @@
   const clickPick = (el, fn) => el.addEventListener('mousedown', e => { e.stopPropagation(); Hub.activity(); fn(e); });
   clickPick($('pickDl'), () => { if (waiting && waiting.mode === 'turn'){ waiting.sel = 'dl'; paint(); confirmTurn(); } });
   clickPick($('pickMe'), () => { if (waiting && waiting.mode === 'turn'){ waiting.sel = 'me'; paint(); confirmTurn(); } });
-  $('panel').addEventListener('mousedown', e => { const b = e.target.closest('.opts button'); if (b && waiting && waiting.mode === 'two'){ e.stopPropagation(); waiting.sel = +b.dataset.i; paint(); key('A'); } });
 
   (function loop(now){
     if (scene === 'exit') return;
@@ -314,7 +315,7 @@
     if (w && w.until){
       const left = (w.until - now) / 1000; $('fuse').hidden = w.mode !== 'turn'; $('fuse').firstElementChild.style.transform = `scaleX(${Math.max(0, left / w.sec)})`;
       if (w.mode === 'turn' && left < 4 && Math.ceil(left * 2) !== w.tick){ w.tick = Math.ceil(left * 2); Sound.tick(); }
-      if (left <= 0) done(w.mode === 'turn' ? { target: 'me', late: true } : w.mode === 'two' ? 0 : undefined);
+      if (left <= 0) done(w.mode === 'turn' ? { target: 'me', late: true } : undefined);
     }
     if (S && chipShown !== S.chips){ const d = S.chips - chipShown; chipShown = Math.abs(d) < 8 ? S.chips : chipShown + d * .12; $('chipN').textContent = fmt(chipShown); }
     for (const id of ['dlName', 'meName', 'count']) $(id).style.opacity = 1 - V.dark;
