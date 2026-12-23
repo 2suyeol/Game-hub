@@ -9,12 +9,14 @@
  *       tie   점수가 같을 때 작은 쪽이 위 (선택). 이것도 같으면 먼저 한 사람이 위
  *   Records.ranks('joker')        // 순위표. 한 사람은 가장 잘한 판 하나만. [{ sid, score, info, tie, at, plays }]
  *   Records.place('joker', 5000)  // 이 점수면 몇 위인지
- *   Records.check('102')          // 학번이 맞으면 '', 아니면 화면에 보여줄 말
+ *   Records.check('10812')        // 학번이 규칙(아래 SID)에 맞으면 '', 아니면 화면에 보여줄 말
  *
  * 기록은 이 브라우저 안(localStorage)에만 저장됩니다. 보기·지우기·저장은 홈 화면에서 R 키 (record-room.js)
  */
 (function(){
-  const KEY = 'hub-scores', DIGITS = 'hub-sid-digits';
+  const KEY = 'hub-scores';
+  // 학번 규칙: 자리마다 고를 수 있는 숫자. 하나뿐인 자리는 저절로 채워짐. 여기만 고치면 모든 게임에 적용됨
+  const SID = ['123', '0', '8', '012', '123456789'];
   // 게임마다 따로 저장하던 때의 기록. 읽지는 않고, 비울 때 함께 지움
   const OLD = { fruit: 'smcln-fruit-records', rhythm: 'beatslasher_rank', timer: 'timer_rank', joker: 'joker_rank', voidlane: 'voidlane_fest_rank' };
   let raw = null, list = [], made = {};
@@ -66,16 +68,20 @@
     return ok;
   }
 
-  /* 학번 자릿수: 정해 두면 딱 그만큼만 받고, 0이면 4자리부터 10자리까지 받음 */
-  const limits = () => { const n = Number(get(DIGITS)) || 0; return n ? { minlength: n, maxlength: n } : { minlength: 4, maxlength: 10 }; };
+  const free = SID.map((s, i) => i).filter(i => SID[i].length > 1);         // 직접 고르는 자리
+  const fits = (text, at) => text.length <= at.length && [...text].every((c, i) => SID[at[i]].includes(c));
+  /* 키보드로 친 숫자 → 직접 고르는 자리의 숫자만. '112'처럼 고르는 자리만 쳐도, '10812'처럼 다 쳐도 됨. 규칙에 안 맞으면 null */
+  function pick(raw){
+    if (fits(raw, free)) return raw;
+    return fits(raw, SID.map((s, i) => i)) ? free.filter(i => i < raw.length).map(i => raw[i]).join('') : null;
+  }
   function check(sid){
-    const { minlength: a, maxlength: b } = limits(), n = String(sid || '').length;
-    return n >= a && n <= b ? '' : a === b ? `학번 ${a}자리를 모두 넣어 주세요` : `학번을 ${a}자리 이상 넣어 주세요`;
+    const s = String(sid || '');
+    if (s.length < SID.length) return `학번 ${SID.length}자리를 모두 넣어 주세요`;
+    return s.length === SID.length && fits(s, SID.map((x, i) => i)) ? '' : '학번을 다시 확인해 주세요';
   }
 
   window.Records = {
-    add, ranks, place, check, limits, remove, clear, all, restore: store, snapshot: () => load().slice(),
-    get digits(){ return Number(get(DIGITS)) || 0; },
-    set digits(n){ try{ localStorage.setItem(DIGITS, String(n)); }catch(e){} }
+    add, ranks, place, check, pick, slots: SID, remove, clear, all, restore: store, snapshot: () => load().slice()
   };
 })();

@@ -1,6 +1,6 @@
 /*
  * record-room.js — 진행자용 기록 관리 화면. 홈 화면에서 노트북 키보드의 R을 누르면 열림
- * 게임별 순위 보기, 잘못된 기록 지우기, 파일로 저장, 비우기, 학번 자릿수 정하기. 조이콘으로는 열거나 조작할 수 없음
+ * 게임별 순위 보기, 잘못된 기록 지우기, 파일로 저장, 비우기. 조이콘으로는 열거나 조작할 수 없음
  */
 (function(){
   let box = null, games = [], sel = 0, mode = 'rank', undo = null, back = null, title = '';
@@ -14,13 +14,12 @@
 #room{position:fixed;inset:0;z-index:9;display:grid;grid-template:auto minmax(0,1fr)/minmax(190px,17vw) minmax(0,1fr);background:#1a0c10;color:var(--paper);font-size:clamp(16px,2.1vh,26px);font-weight:700}
 #room header{grid-column:1/-1;display:flex;align-items:center;gap:.8em;padding:.9em 1.4em;border-bottom:1px solid #4a2029}
 #room h2{font-family:var(--display);font-weight:400;font-size:1.8em;margin-right:auto}
-#room button,#room select{font:inherit;color:var(--paper);background:#43161f;border:0;border-radius:.6em;padding:.55em 1em;cursor:pointer}
-#room button:hover,#room select:hover{background:#5d2230}
-#room button:focus-visible,#room select:focus-visible{outline:3px solid var(--lantern);outline-offset:2px}
+#room button{font:inherit;color:var(--paper);background:#43161f;border:0;border-radius:.6em;padding:.55em 1em;cursor:pointer}
+#room button:hover{background:#5d2230}
+#room button:focus-visible{outline:3px solid var(--lantern);outline-offset:2px}
 #room button:disabled{opacity:.4;cursor:default;background:#43161f}
 #room .gold{background:var(--lantern);color:#231820}#room .gold:hover{background:#ffd98a}
 #room .red{background:var(--coral)}#room .red:hover{background:#e0344f}
-#room label{display:flex;align-items:center;gap:.6em}
 #room nav{display:flex;flex-direction:column;gap:.35em;padding:1em .8em;overflow:auto;border-right:1px solid #4a2029}
 #room nav button{display:flex;justify-content:space-between;gap:.6em;text-align:left;background:none}
 #room nav button[aria-current=true]{background:var(--felt)}
@@ -66,12 +65,9 @@
     const keep = box.querySelector('.scroll') ? box.querySelector('.scroll').scrollTop : 0, total = Records.snapshot().length;
     box.textContent = '';
 
-    const head = el('header'), pick = el('select'), lab = el('label', '', '학번 자릿수');
-    [[0, '4자리 이상'], ...[3, 4, 5, 6, 7, 8, 9, 10].map(n => [n, n + '자리'])].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; pick.append(o); });
-    pick.value = Records.digits; pick.addEventListener('change', () => { Records.digits = +pick.value; draw(); box.querySelector('select').focus(); });
-    lab.append(pick);
+    const head = el('header');
     const save = btn('gold', '파일로 저장', download), wipe = btn('red', '모든 게임 비우기', () => askClear(null)); save.disabled = wipe.disabled = !total;
-    head.append(el('h2', '', '기록 관리'), lab, save, wipe, btn('', '닫기 (Esc)', close));
+    head.append(el('h2', '', '기록 관리'), save, wipe, btn('', '닫기 (Esc)', close));
 
     const nav = el('nav');
     games.forEach((g, i) => {
@@ -99,7 +95,7 @@
     const th = el('thead'), tb = el('tbody'); th.append(h); t.append(th, tb);
     rows.forEach((r, i) => {
       const tr = el('tr', rank && i < 3 ? 'top' : ''), sid = el('td', '', r.sid);
-      if (Records.check(r.sid) || /\D/.test(r.sid)) sid.append(el('span', 'odd', '학번 확인'));
+      if (Records.check(r.sid)) sid.append(el('span', 'odd', '학번 확인'));
       if (rank) tr.append(el('td', 'no r', i + 1));
       tr.append(sid, el('td', 'pt r', r.score.toLocaleString()), el('td', 'wide', r.info || ''));
       if (rank) tr.append(el('td', 'r', r.plays));

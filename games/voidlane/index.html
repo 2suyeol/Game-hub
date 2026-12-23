@@ -1802,11 +1802,11 @@ function render(){
    축제 에디션 전용
    ========================================================= */
 function festEnd(reason){S.mode='result';S.endReason=reason;S.menuT=0;S.idle=0;S.lasers.length=0;AU.duck(false);BGM.set(reason==='clear'?'clear':'over');}
-function goName(){if(S.score<=0){toTitle();return;}S.mode='name';S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=Array(sidLen()).fill(0);S.iniPos=0;if(nameEl)nameEl.value='';}
+function goName(){if(S.score<=0){toTitle();return;}S.mode='name';S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=sidBlank();S.iniPos=SIDFREE[0];S.nameRaw='';if(nameEl)nameEl.value='';}
 function submitName(name){
   if(S.mode!=='name')return;
   const n=onlyDigits(name!==undefined?name:(nameEl?nameEl.value:S.nameBuf));
-  const bad=n?window.Records?Records.check(n):'':'학번을 먼저 넣어주세요';if(bad){S.msg={text:bad,t:120};sfx('hitwarn');return;}
+  const bad=n?window.Records?Records.check(n):'':'학번을 먼저 넣어주세요';if(bad){const at=S.ini?SIDFREE.find(i=>!S.ini[i]):null;if(at!=null)S.iniPos=at;S.msg={text:bad,t:120};sfx('hitwarn');return;}
   S.myEntry=window.Records&&Records.add('voidlane',{sid:n,score:Math.floor(S.score),info:(STG()+1)+'스테이지, '+S.ship.name+', 레벨 '+S.lv});S.mode='ranking';S.menuT=0;S.idle=0;sfx('lvup');
   if(nameEl){nameEl.blur();nameEl.style.display='none';}
 }
@@ -1848,7 +1848,10 @@ function adminAct(){const a=ADMIN[S.sel];if(a.act){a.act();saveCfg();}else admin
 const adminRect=i=>({x:180,y:64+i*31,w:600,h:28});
 const NAMEBTN={x:W/2-90,y:330,w:180,h:44};
 let nameEl=null;
-const NAME_MAX=10,sidLen=()=>window.Records?Records.limits().maxlength:NAME_MAX;      // 학번 칸 수: 자릿수를 정해 두었으면 그만큼만
+const NAME_MAX=10;
+// 학번 칸: 자리마다 고를 수 있는 숫자는 records.js의 SID. 하나뿐인 자리는 채워 두고 건너뜀
+const SID=window.Records?Records.slots:Array(5).fill('0123456789'),SIDFREE=SID.map((s,i)=>i).filter(i=>SID[i].length>1);
+const sidBlank=()=>SID.map(s=>s.length>1?0:+s+1);
 const onlyDigits=v=>String(v||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^0-9]/g,'').slice(0,NAME_MAX);
 if(FEST&&!HEADLESS){
   nameEl=document.createElement('input');nameEl.type='text';nameEl.inputMode='numeric';nameEl.pattern='[0-9]*';nameEl.maxLength=NAME_MAX;nameEl.autocomplete='off';nameEl.spellcheck=false;nameEl.placeholder='숫자만 (최대 '+NAME_MAX+'자리)';
@@ -1932,9 +1935,9 @@ function drawNameEntry(){
   glowText('학번을 남겨주세요',W/2,80,'900 40px '+KFONT,'#ffffff','#3fd8ff',14);
   ctx.font='900 34px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,142);
   ctx.font='900 20px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,180);
-  if(!isTouch){const ini=S.ini||Array(sidLen()).fill(0),N=ini.length;
-    for(let i=0;i<N;i++){const x=W/2-(N*66-10)/2+i*66,on=i===(S.iniPos||0),c=INI_CH[ini[i]];ctx.beginPath();ctx.roundRect(x,254,56,68,12);ctx.fillStyle=on?'#ffd34a':'rgba(255,255,255,.1)';ctx.fill();
-      ctx.font='900 36px '+KFONT;ctx.fillStyle=on?'#2a1216':'#fff';ctx.fillText(c===' '?'·':c,x+28,290);
+  if(!isTouch){const ini=S.ini||sidBlank(),N=ini.length;
+    for(let i=0;i<N;i++){const x=W/2-(N*66-10)/2+i*66,on=i===(S.iniPos||0),c=INI_CH[ini[i]],fix=SID[i].length<2;if(!fix){ctx.beginPath();ctx.roundRect(x,254,56,68,12);ctx.fillStyle=on?'#ffd34a':'rgba(255,255,255,.1)';ctx.fill();}
+      ctx.font='900 36px '+KFONT;ctx.fillStyle=on?'#2a1216':fix?'#93a3cc':'#fff';ctx.fillText(c===' '?'·':c,x+28,290);
       if(on){ctx.fillStyle='#ffd34a';for(const[s,yy]of[[-1,240],[1,336]]){ctx.beginPath();ctx.moveTo(x+28,yy+s*7);ctx.lineTo(x+18,yy-s*4);ctx.lineTo(x+38,yy-s*4);ctx.fill();}}}
     legend([['stick-ud','숫자'],['stick-lr','칸'],[PB('bomb'),'지우기'],[PB('shot'),'등록']],394);}
   else{const b=NAMEBTN;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,b.h/2);ctx.fillStyle='#ffd34a';ctx.fill();ctx.font='900 19px '+KFONT;ctx.fillStyle='#2a1216';ctx.fillText('등록',W/2,b.y+b.h/2+1);}
@@ -2071,7 +2074,7 @@ function festPress(code,p){
     case 'result':if(S.menuT>40&&(ok||p))goName();return true;
     case 'name':{if(p){if(isTouch&&inRect(p,NAMEBTN))submitName();return true;}
       if(S.menuT<40)return true;const dg=/^(?:Digit|Numpad)(\d)$/.exec(code);
-      if(code==='Escape')skipName();else if(dg){if(!S.ini)nameNav('r'),S.iniPos=0;S.idle=0;S.ini[S.iniPos]=+dg[1]+1;if(S.iniPos<S.ini.length-1)S.iniPos++;sfx('card');}
+      if(code==='Escape')skipName();else if(dg)nameDigit(dg[1]);
       else if(dir)nameNav(dir[0]);else if(back)nameErase();else if(ok)submitName(iniStr());return true;}
     case 'ranking':if(S.menuT>30&&(ok||p))toTitle();return true;
     case 'pause':
@@ -2183,10 +2186,15 @@ function rumble(ms,strong,weak){
   try{for(const g of navigator.getGamepads()){const v=g&&g.vibrationActuator;if(v&&v.playEffect){const r=v.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak});if(r&&r.catch)r.catch(()=>{});}}}catch(e){}
 }
 const INI_CH=' 0123456789';
-function nameNav(k){if(!S.ini){S.ini=Array(sidLen()).fill(0);S.iniPos=0;}S.idle=0;
-  if(k==='u')S.ini[S.iniPos]=(S.ini[S.iniPos]+1)%INI_CH.length;else if(k==='d')S.ini[S.iniPos]=(S.ini[S.iniPos]+INI_CH.length-1)%INI_CH.length;
-  else if(k==='l')S.iniPos=(S.iniPos+S.ini.length-1)%S.ini.length;else S.iniPos=(S.iniPos+1)%S.ini.length;sfx('card');}
-function nameErase(){if(!S.ini)return;S.idle=0;if(INI_CH[S.ini[S.iniPos]]===' '&&S.iniPos>0)S.iniPos--;S.ini[S.iniPos]=0;sfx('card');}
+const sidStep=d=>SIDFREE[(SIDFREE.indexOf(S.iniPos)+d+SIDFREE.length)%SIDFREE.length];
+function nameNav(k){S.idle=0;S.nameRaw=null;
+  if(k==='l')S.iniPos=sidStep(-1);else if(k==='r')S.iniPos=sidStep(1);
+  else{const o=SID[S.iniPos],n=o.length,a=o.indexOf(INI_CH[S.ini[S.iniPos]]);S.ini[S.iniPos]=+o[k==='u'?(a+1)%n:a<=0?n-1:a-1]+1;}sfx('card');}
+function nameErase(){S.idle=0;S.nameRaw=null;if(!S.ini[S.iniPos]&&S.iniPos!==SIDFREE[0])S.iniPos=sidStep(-1);S.ini[S.iniPos]=0;if(SIDFREE.every(i=>!S.ini[i]))S.nameRaw='';sfx('card');}
+// 키보드 숫자: 고르는 자리만 쳐도, 다섯 자리를 다 쳐도 됨
+function nameDigit(d){S.idle=0;
+  if(S.nameRaw!=null&&window.Records){const raw=S.nameRaw+d,p=Records.pick(raw);if(p==null){sfx('deny');return;}S.nameRaw=raw;SIDFREE.forEach((i,k)=>{S.ini[i]=p[k]?+p[k]+1:0;});S.iniPos=SIDFREE[Math.min(p.length,SIDFREE.length-1)];}
+  else if(SID[S.iniPos].includes(d)){S.ini[S.iniPos]=+d+1;if(S.iniPos!==SIDFREE[SIDFREE.length-1])S.iniPos=sidStep(1);}else{sfx('deny');return;}sfx('card');}
 const iniStr=()=>S.ini?onlyDigits(S.ini.map(i=>INI_CH[i]).join('')):'';
 // 메뉴·화면 전환을 패드로
 function padMenu(){

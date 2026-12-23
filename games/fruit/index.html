@@ -826,7 +826,7 @@ function startPC(){
       if (e.key==='Enter'){ commitEntry(entry.sid); return; }
       if (e.key==='Escape'){ skipEntry(); return; }
       if (e.key==='Backspace'){ entry.sid = entry.sid.slice(0,-1); return; }
-      if (/^\d$/.test(e.key) && entry.sid.length < Records.limits().maxlength) entry.sid += e.key;
+      if (/^\d$/.test(e.key) && entry.sid.length < Records.slots.length) entry.sid += e.key;
       return;
     }
     if (e.key==='1'){ DEG_X=28; DEG_Y=18; }
