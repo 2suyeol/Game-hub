@@ -2,7 +2,7 @@
  * attacks.js — 조커를 뒤집었을 때 카드에서 튀어나와 때리는 장면들
  *
  * 하나하나가 { text, dur, hit, mess, screen, draw } 로 되어 있음. 새 장면은 목록에 하나 더 넣으면 저절로 섞여 나옴
- *   text  자막            dur  전체 길이(ms)   hit  맞는 순간(ms). 소리와 하트가 깎이는 때
+ *   text  자막(연습에서만)            dur  전체 길이(ms)   hit  맞는 순간(ms). 소리와 하트가 깎이는 때
  *   kick  딜러 머리가 밀려나는 정도 (x, y, 기울기, 눌림)
  *   mess  딜러 가면에 남는 자국   screen  내가 맞았을 때 화면에 남는 자국
  *   draw(c, q, E)  q: 지난 시간(ms), E: { me: 내가 맞는지, x, y: 카드 가운데, tx, ty: 맞는 곳, t: 초 }

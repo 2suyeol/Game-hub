@@ -7,7 +7,6 @@
   const TURN_SEC = 12, INTRO_SEC = 8;            // 이 안에 안 고르면 저절로 넘어감 (줄이 밀리지 않게)
   const LIFT = { deg: 24, ms: 260 };             // 조이콘을 이만큼 빨리 들어 올리면 뒤집기
   const fmt = n => Math.round(n).toLocaleString();
-  const eul = s => s + ((s.charCodeAt(s.length - 1) - 0xAC00) % 28 ? '을' : '를');
 
   /* ---------- 크기 ---------- */
   function resize(){
@@ -38,11 +37,21 @@
   /* ---------- 글씨 ---------- */
   let S = null, scene = 'menu', since = performance.now(), mine = null, chipShown = 0;
   const go = s => { scene = s; since = performance.now(); };
-  function say(text, big){ const p = $('say').firstElementChild; p.textContent = text || ''; p.classList.toggle('big', !!big); }
+  // 아래 자막은 연습에서만 나옴. 본게임은 그림과 소리로만 알려줌
+  function say(text){ $('say').firstElementChild.textContent = tutoring ? text : ''; }
+  // 고른 아이템의 이름과 효과: 그 아이템 바로 아래에 붙는 이름표
+  function tag(i){
+    const t = $('tag'); t.hidden = i === undefined; if (t.hidden) return;
+    const k = S.me.items[i], it = R.ITEMS[k], at = Scene.itemPos('me', i)[0] / Scene.W * 100;
+    t.innerHTML = `<b>${it.name}</b>${R.canUse(S, 'me', k) ? it.text : '<span class="j">지금은 쓸 수 없어요</span>'}`;
+    const half = t.offsetWidth / t.parentNode.offsetWidth * 50, x = Math.max(23.5 + half, Math.min(82 - half, at));      // 왼쪽 하트와 오른쪽 조작 안내를 가리지 않게
+    t.style.left = x + '%'; t.style.setProperty('--at', (at - x + half) / half * 50 + '%');
+  }
+  const nudge = (...ids) => ids.forEach(id => { const c = $(id).classList; c.remove('nudge'); void $(id).offsetWidth; c.add('nudge'); });
   function gain(text, color, pos = ''){ const g = $('gain'); g.textContent = text; g.style.color = color; g.className = 'shade ' + pos; void g.offsetWidth; g.classList.add('go'); }
   function hud(on){
     for (const id of ['chips', 'who', 'dlName', 'meName']) $(id).hidden = !on;
-    if (!on) for (const id of ['count', 'keys', 'fuse', 'pickDl', 'pickMe']) $(id).hidden = true;
+    if (!on) for (const id of ['count', 'keys', 'fuse', 'tag', 'pickDl', 'pickMe']) $(id).hidden = true;
   }
   // 금화와 조커가 몇 장인지는 섞기 전에만 보여줌. 여기에는 돋보기로 내가 본 카드만 적음
   function count(){
@@ -60,9 +69,9 @@
     V.fan = cards.map(joker => ({ x: 240, y: 118, k: .3, flip: 1, joker }));
     Sound.slide();
     await Promise.all(V.fan.map((f, i) => tween(f, { x: 240 + (i - (n - 1) / 2) * gap, y: 176, k: .68 }, 380)));
-    $('say').firstElementChild.classList.add('big'); $('say').firstElementChild.innerHTML = `<span class="g">금화 ${S.start.gold}장</span> · <span class="j">조커 ${S.start.joker}장</span>`;
+    $('deal').hidden = false; $('deal').innerHTML = `<span class="g">금화 ${S.start.gold}장</span> · <span class="j">조커 ${S.start.joker}장</span>`;
     await wait(1900);
-    say(''); await Promise.all(V.fan.map(f => tween(f, { flip: 0 }, 260))); Sound.shuffle();
+    $('deal').hidden = true; await Promise.all(V.fan.map(f => tween(f, { flip: 0 }, 260))); Sound.shuffle();
     for (let r = 0; r < 3; r++){
       const xs = V.fan.map(f => f.x).sort(() => Math.random() - .5);
       await Promise.all(V.fan.map((f, i) => tween(f, { x: xs[i], y: 176 + (i % 2 ? 9 : -9) }, 170)));
@@ -72,7 +81,7 @@
     V.fan = []; sync();
   }
   async function deal(first){
-    const got = R.deal(S); say(first ? '' : '카드를 다시 섞어요. 내 차례부터!');
+    const got = R.deal(S);
     if (V.cuff){ V.cuff = V.tug = false; Sound.clank(); show('release', { me: true }, ItemShow.release.open); setTimeout(() => { if (V.act && V.act.A === ItemShow.release) V.act = null; }, 460); }      // 새로 섞으면 수갑도 풀림
     if (!first) await wait(500);
     V.deckN = 0;
@@ -100,9 +109,7 @@
     else {
       Sound.coin(toMe && who === 'me' ? S.streak : 1); Scene.sparks(h.x, h.y, ['#ffe07a', '#f0b93a', '#fff3c4'], 14);
       if (who === 'me' && toMe){ say(S.streak > 1 ? `금화 연속 ${S.streak}번! 칩을 더 많이 얻고 한 번 더 해요.` : '금화! 칩을 얻고 한 번 더 해요.'); gain('+' + fmt(res.chips), '#ffc95c', 'side'); }
-      else if (who === 'me') say('금화였어요. 차례가 딜러에게 넘어가요.');
-      else if (toMe) say('딜러가 금화를 넘겼어요. 이제 내 차례!');
-      else { V.face = 'smile'; say('딜러가 금화를 뒤집고 한 번 더 해요.'); }
+      else if (who === 'dl' && !toMe) V.face = 'smile';
       sync(); await wait(820);
       await tween(h, toMe ? who === 'me' ? { x: 34, y: 22, k: .1 } : { x: 240, y: 300, k: .5 } : { x: 310, y: 130, k: .12 }, 240);      // 금화는 받은 쪽이 챙겨 감
     }
@@ -134,24 +141,23 @@
     return ms => wait(Math.max(0, t0 + ms - performance.now()));
   }
   async function useItem(who, i){
-    const it = S[who].items[i], A = ItemShow[it], top = S.deck[0], me = who === 'me', name = R.ITEMS[it].name, [x, y] = Scene.itemPos(who, i), known = S.me.known !== null, hp = S[who].hp;
+    const it = S[who].items[i], A = ItemShow[it], top = S.deck[0], me = who === 'me', [x, y] = Scene.itemPos(who, i), known = S.me.known !== null, hp = S[who].hp;
     if (!R.use(S, who, i)) return;
     const [hx, hy] = Scene.heartPos(who, it === 'red' ? S[who].max : hp), E = { me, x, y, d: deckPos(), joker: top, known, hx, hy };
     if (it === 'heal') V.ghost[who] = -1; if (it === 'red') V.hold = who;      // 하트와 칩은 날아가서 닿을 때 보이게
-    V.focus = null; Sound.item(); say(me ? `${name}: ${R.ITEMS[it].text}` : `딜러가 ${eul(name)} 썼어요.`);
+    V.focus = null; Sound.item();
     if (!me){ await tween(V.handR, { x: x - 4, y: 130 }, 200); quiet(tween(V.handR, HOME.R, 300)); }
     const till = show(it, E);
     if (it === 'peek'){
       V.deckN--; Sound.slide(); if (!me){ await till(200); quiet(hands({ x: 210, y: 141 }, { x: 277, y: 109 }, 300)); }
       await till(480); Sound.glass(); await till(A.see);
-      if (me){ Sound.snap(); say(top ? '맨 위 카드는 조커예요!' : '맨 위 카드는 금화예요!'); } else { V.face = 'smile'; say('딜러가 맨 위 카드를 훔쳐보고 웃어요…'); }
+      if (me) Sound.snap(); else V.face = 'smile';
       await till(2080); if (!me) quiet(hands());
     } else if (it === 'burn'){
       V.deckN--; Sound.slide(); await till(A.flip); Sound.snap(); await till(A.open); Sound.click(); await till(A.light); Sound.flick();
-      await till(A.catch); Sound.fire(); count(); say(`${me ? '' : '딜러가 '}${top ? '조커' : '금화'}를 태워 버렸어요.`); await till(1300); Sound.fire();
+      await till(A.catch); Sound.fire(); count(); await till(1300); Sound.fire();
     } else if (it === 'swap'){
       V.deckN--; Sound.slide(); await till(A.spin); Sound.magic(); await till(A.poof); Sound.poof(); Scene.sparks(240, 142, ['#b06ad6', '#f0b93a']); count();
-      say(known ? `${top ? '조커가 금화로' : '금화가 조커로'} 바뀌었어요!` : '맨 위 카드가 반대로 바뀌었어요.');
     } else if (it === 'heal'){
       await till(380); Sound.leaf(); await till(A.burst); Sound.pop(); Scene.sparks(240, 144, ['#7ed36b', '#ffe07a', '#2f7a3c'], 18);
       await till(A.arrive); V.ghost[who] = 0; V.pop = { who, i: hp, t0: performance.now() }; Sound.coin(2); Scene.sparks(hx, hy, ['#ff7d9c', '#ffd3dc', '#7ed36b'], 12); gain('+♥', '#7ed36b', me ? 'mine' : 'side'); sync();
@@ -159,18 +165,17 @@
       await till(380); if (me) quiet(hands({ x: 200, y: 136 }, { x: 280, y: 136 }, 300));
       await till(A.one); Sound.clank(); V.shake = 4; if (me) V.face = 'hurt';
       await till(A.two); Sound.clank(); V.shake = 6; if (me) V.cuff = V.tug = true;
-      say(me ? '딜러에게 수갑을 채웠어요. 한 차례 쉬게 돼요!' : '수갑을 찼어요. 다음 내 차례는 쉬어요.');
       await till(1000); Sound.chain(); await till(1500); V.tug = false;
     } else {
       await till(A.toss); Sound.toss(); await till(A.slam); Sound.slam(); V.shake = 10; V.flash = { color: '#ff1f55', a: .45 }; Scene.sparks(E.d.x, E.d.y, ['#ffe07a', '#ff8a2a', '#d8274f'], 22); gain('×2', '#ff4d7c');
-      say(me ? '빨간 칩을 걸었어요. 이번에 조커가 나오면 두 배!' : '딜러가 빨간 칩을 걸었어요. 이번 조커는 두 배로 아파요!'); await till(A.join); V.hold = null; Sound.item();
+      await till(A.join); V.hold = null; Sound.item();
     }
     await till(A.dur); V.act = null; if (V.face !== 'idle') V.face = 'idle';
     sync(); if (S.deck.length === 0) await wait(250);
   }
   // 수갑 때문에 한 차례를 쉼: 버둥거리다가 풀림
   async function rest(who){
-    const dl = who === 'dl', till = show('release', { me: dl }); say(dl ? '딜러는 수갑 때문에 쉬어요. 다시 내 차례!' : '나는 수갑 때문에 쉬어요. 다시 딜러 차례!');
+    const dl = who === 'dl', till = show('release', { me: dl });
     Sound.chain(); V.tug = dl; if (dl) V.face = 'hurt'; await till(450); Sound.chain(); await till(ItemShow.release.open); Sound.clank(); V.tug = V.cuff = false; V.face = 'idle'; if (dl) quiet(hands()); await till(ItemShow.release.dur); V.act = null;
   }
 
@@ -179,16 +184,14 @@
   function ask(mode, sec, opt = {}){
     return new Promise((ok, no) => { waiting = { mode, ok, no, ...opt, sel: opt.sel ?? null, until: sec ? performance.now() + sec * 1000 : 0, sec, tick: 0, from: performance.now() }; V.turn = mode === 'turn' && !tutoring; V.turnEnd = waiting.until; paint(); });
   }
-  function done(v){ const w = waiting; if (!w) return; waiting = null; V.turn = false; $('fuse').hidden = $('pickDl').hidden = $('pickMe').hidden = $('keys').hidden = true; w.ok(v); }
+  function done(v){ const w = waiting; if (!w) return; waiting = null; V.turn = false; $('tag').hidden = $('fuse').hidden = $('pickDl').hidden = $('pickMe').hidden = $('keys').hidden = true; w.ok(v); }
   const ITEM_ORDER = n => [...Array(n).keys()].sort((a, b) => Scene.itemPos('me', a)[0] - Scene.itemPos('me', b)[0]);
   function paint(){
     const w = waiting; if (!w) return;
     if (w.mode === 'turn'){
       V.focus = w.sel; $('pickDl').hidden = $('pickMe').hidden = false; $('pickDl').classList.toggle('on', w.sel === 'dl'); $('pickMe').classList.toggle('on', w.sel === 'me');
       $('keys').hidden = false; $('keys').innerHTML = '<kbd>▲▼</kbd>누가 받을지<br>' + (S.me.items.length ? '<kbd>◀▶</kbd>아이템<br>' : '') + '<kbd>A</kbd>' + (hasMotion && typeof w.sel !== 'number' ? '또는 휙 들기' : '결정');
-      if (typeof w.sel === 'number'){ const it = R.ITEMS[S.me.items[w.sel]]; say(`${it.name}: ${it.text}` + (R.canUse(S, 'me', S.me.items[w.sel]) ? '' : '\n지금은 쓸 수 없어요')); }
-      else if (w.sel) say(w.sel === 'me' ? (w.tut || `금화면 칩 +${fmt(R.CHIP.gold * Math.min(S.streak + 1, R.CHIP.streakMax))}, 조커면 내 하트 −${S.me.power ? 2 : 1}`) : (w.tut || `조커면 딜러 하트 −${S.me.power ? 2 : 1}, 금화면 딜러 차례`));
-      else say(w.tut || '내 차례예요. 이 카드를 누가 받을까요?');
+      tag(typeof w.sel === 'number' ? w.sel : undefined); say(w.tut);
     }
     if (w.must) JoyGuide.show(w.sel === w.must ? { tap: 'A', at: 'right', size: 40 } : { stick: w.must === 'me' ? 'down' : 'up', at: 'right', size: 40 });
   }
@@ -209,8 +212,8 @@
   }
   function confirmTurn(){
     const w = waiting; if (!w || w.mode !== 'turn') return;
-    if (w.sel === null){ say('▲ 딜러에게, ▼ 나에게. 먼저 골라주세요.'); return; }
-    if (typeof w.sel === 'number'){ if (!R.canUse(S, 'me', S.me.items[w.sel])){ Sound.pick(); return; } Sound.pick(); done({ item: w.sel }); return; }
+    if (w.sel === null){ Sound.move(); nudge('pickDl', 'pickMe'); return; }
+    if (typeof w.sel === 'number'){ if (!R.canUse(S, 'me', S.me.items[w.sel])){ Sound.move(); nudge('tag'); return; } Sound.pick(); done({ item: w.sel }); return; }
     if (w.must && w.sel !== w.must){ Sound.move(); return; }
     Sound.pick(); done({ target: w.sel });
   }
@@ -227,7 +230,7 @@
   async function match(stage){
     R.newMatch(S, stage); V.stage = stage; V.S = S; V.cracks = 0; V.face = 'idle'; V.deckN = 0; V.focus = null; V.lean = 0; V.mess = V.kick = null; V.ghost = { me: 0, dl: 0 }; V.cuff = V.tug = false; V.hold = V.pop = null; S.start = null; count();
     const g = R.STAGES[stage]; hud(true); $('whoN').textContent = g.name; $('whoS').textContent = `딜러 ${stage + 1} / ${R.STAGES.length}`;
-    Sound.playMusic(stage); V.rise = 0; V.dark = .6; say(''); quiet(tween(V, { dark: 0 }, 500)); await tween(V, { rise: 1 }, 700); V.face = 'smile'; say(`${g.name}의 하트 ${g.hp}개를 모두 없애면 이겨요.`); await wait(1500); V.face = 'idle';
+    Sound.playMusic(stage); V.rise = 0; V.dark = .6; quiet(tween(V, { dark: 0 }, 500)); await tween(V, { rise: 1 }, 700); V.face = 'smile'; await wait(900); V.face = 'idle';
     if (stage) await itemIntro(stage);
     let first = true;
     while (S.me.hp > 0 && S.dl.hp > 0){
@@ -239,20 +242,19 @@
   async function myTurn(){
     const t0 = performance.now(); sync();
     const a = await ask('turn', TURN_SEC); S.think += (performance.now() - t0) / 1000;
-    if (a.late) say('시간이 다 됐어요. 내가 뒤집습니다!');
     if ('item' in a) await useItem('me', a.item); else await reveal('me', a.target);
   }
   async function dealerTurn(){
-    V.focus = null; V.think = performance.now() / 1000; say('딜러가 고민하고 있어요…'); await wait(850); V.think = 0;
+    V.focus = null; V.think = performance.now() / 1000; await wait(850); V.think = 0;
     const a = R.think(S, 'dl', R.STAGES[S.stage].slip);
     if ('item' in a){ await useItem('dl', a.item); return; }
-    V.focus = a.target; say(a.target === 'me' ? '딜러가 나에게 넘깁니다!' : '딜러가 직접 뒤집습니다.'); V.lean = a.target === 'me' ? 5 : 0; await wait(520); await reveal('dl', a.target); V.lean = 0;
+    V.focus = a.target; V.lean = a.target === 'me' ? 5 : 0; await wait(520); await reveal('dl', a.target); V.lean = 0;
   }
   async function itemIntro(stage){
     const old = stage > 1 ? R.STAGES[stage - 1].pool : [], fresh = R.STAGES[stage].pool.filter(k => !old.includes(k));
     panel(`<h2>${stage > 1 ? '새 아이템이 나와요' : '이제 아이템을 써요'}</h2><div class="items">${fresh.map(k => `<div><canvas data-k="${k}" width="12" height="12"></canvas><b>${R.ITEMS[k].name}</b><span>${R.ITEMS[k].text}</span></div>`).join('')}</div><p><kbd>◀▶</kbd>로 골라 <kbd>A</kbd>로 써요. 여러 개 써도 내 차례는 그대로예요.\n딜러도 아이템을 씁니다.</p><p><kbd>A</kbd>계속</p>`);
     $('panel').querySelectorAll('canvas').forEach(c => c.getContext('2d').drawImage(Scene.sprites[c.dataset.k], 0, 0));
-    say(''); await ask('ok', INTRO_SEC); panel('');
+    await ask('ok', INTRO_SEC); panel('');
   }
 
   /* ---------- 연습: 바로 직접 해보고, 동작은 조이콘 그림(joy-guide.js)으로 알려줌 ---------- */
@@ -274,8 +276,8 @@
     $('tut').hidden = true; say('몇 장인지는 처음에만 보여줘요. 잘 외워 두세요!'); Sound.win(); await wait(2200);
     endTutorial();
   }
-  function endTutorial(){ tutoring = false; $('tut').hidden = true; JoyGuide.hide(); }
-  function clean(){ V.hero = null; V.fan = []; V.cuff = V.tug = false; V.hold = V.pop = null; V.mood = 0; V.dark = 0; V.face = 'idle'; V.focus = null; V.lean = 0; V.turn = false; V.think = 0; V.act = V.kick = V.mess = V.screen = null; V.ghost = { me: 0, dl: 0 }; V.handL = { ...HOME.L }; V.handR = { ...HOME.R }; panel(''); say(''); }
+  function endTutorial(){ tutoring = false; say(''); $('tut').hidden = true; JoyGuide.hide(); }
+  function clean(){ V.hero = null; V.fan = []; V.cuff = V.tug = false; V.hold = V.pop = null; V.mood = 0; V.dark = 0; V.face = 'idle'; V.focus = null; V.lean = 0; V.turn = false; V.think = 0; V.act = V.kick = V.mess = V.screen = null; V.ghost = { me: 0, dl: 0 }; V.handL = { ...HOME.L }; V.handR = { ...HOME.R }; $('deal').hidden = true; panel(''); }
   function skipTutorial(){ if (!tutoring) return; endTutorial(); cancel(); clean(); hud(false); play(); }
 
   /* ---------- 전체 흐름 ---------- */
@@ -284,16 +286,16 @@
     S = R.newGame(memo('first')); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
     for (let st = 0; st < R.STAGES.length; st++){
       if (!await match(st)){
-        V.face = 'laugh'; Sound.lose(); Sound.laugh(); say(''); await wait(900);
+        V.face = 'laugh'; Sound.lose(); Sound.laugh(); await wait(900);
         await finish('하트가 모두 떨어졌어요', cleared ? `딜러 ${cleared}명을 이겼어요.` : '처음에 보여주는 장수를 외워 두면 유리해요.', cleared); return;
       }
-      cleared++; const bonus = R.win(S), last = st === R.STAGES.length - 1; V.face = 'hurt'; say(''); V.cracks = 5; Sound.win(); V.shake = 10; Scene.sparks(240, 80, ['#ffe07a', '#f0b93a', '#ff3b6e'], 40); await wait(700); quiet(tween(V, { rise: 0 }, 700));
-      gain('이겼어요! +' + fmt(bonus), '#ffc95c', 'top'); if (!last) say(`다음은 ${R.STAGES[st + 1].name}!`); await wait(1300);
+      cleared++; const bonus = R.win(S), last = st === R.STAGES.length - 1; V.face = 'hurt'; V.cracks = 5; Sound.win(); V.shake = 10; Scene.sparks(240, 80, ['#ffe07a', '#f0b93a', '#ff3b6e'], 40); await wait(700); quiet(tween(V, { rise: 0 }, 700));
+      gain('이겼어요! +' + fmt(bonus), '#ffc95c', 'top'); await wait(1300);
       if (last) await finish('하우스를 이겼어요!', '세 딜러를 모두 쓰러뜨렸어요.', cleared);
     }
   })());
   async function finish(title, text, cleared){
-    Sound.stopMusic(); S.cleared = cleared; hud(false); say(''); go('result');
+    Sound.stopMusic(); S.cleared = cleared; hud(false); go('result');
     panel(`<h2>${title}</h2><div class="num">칩 ${fmt(S.chips)}</div><p>${text}</p>`); await wait(2300);
     if (!Hub.inHub){ rank(); return; }                       // 따로 열었을 때는 입력칸이 없음
     go('entry'); panel('');
