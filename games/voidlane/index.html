@@ -2187,14 +2187,16 @@ function rumble(ms,strong,weak){
 }
 const INI_CH=' 0123456789';
 const sidStep=d=>SIDFREE[(SIDFREE.indexOf(S.iniPos)+d+SIDFREE.length)%SIDFREE.length];
+const SIDEND=SID.length-1,sidOpts=i=>i===SIDEND&&S.ini[i-1]===1?SID[i].replace('0',''):SID[i];      // 00번은 없음
+const sidFix=()=>{if(S.ini[SIDEND]===1&&S.ini[SIDEND-1]===1)S.ini[SIDEND]=0;};
 function nameNav(k){S.idle=0;S.nameRaw=null;
   if(k==='l')S.iniPos=sidStep(-1);else if(k==='r')S.iniPos=sidStep(1);
-  else{const o=SID[S.iniPos],n=o.length,a=o.indexOf(INI_CH[S.ini[S.iniPos]]);S.ini[S.iniPos]=+o[k==='u'?(a+1)%n:a<=0?n-1:a-1]+1;}sfx('card');}
+  else{const o=sidOpts(S.iniPos),n=o.length,a=o.indexOf(INI_CH[S.ini[S.iniPos]]);S.ini[S.iniPos]=+o[k==='u'?(a+1)%n:a<=0?n-1:a-1]+1;sidFix();}sfx('card');}
 function nameErase(){S.idle=0;S.nameRaw=null;if(!S.ini[S.iniPos]&&S.iniPos!==SIDFREE[0])S.iniPos=sidStep(-1);S.ini[S.iniPos]=0;if(SIDFREE.every(i=>!S.ini[i]))S.nameRaw='';sfx('card');}
 // 키보드 숫자: 고르는 자리만 쳐도, 다섯 자리를 다 쳐도 됨
 function nameDigit(d){S.idle=0;
   if(S.nameRaw!=null&&window.Records){const raw=S.nameRaw+d,p=Records.pick(raw);if(p==null){sfx('deny');return;}S.nameRaw=raw;SIDFREE.forEach((i,k)=>{S.ini[i]=p[k]?+p[k]+1:0;});S.iniPos=SIDFREE[Math.min(p.length,SIDFREE.length-1)];}
-  else if(SID[S.iniPos].includes(d)){S.ini[S.iniPos]=+d+1;if(S.iniPos!==SIDFREE[SIDFREE.length-1])S.iniPos=sidStep(1);}else{sfx('deny');return;}sfx('card');}
+  else if(sidOpts(S.iniPos).includes(d)){S.ini[S.iniPos]=+d+1;sidFix();if(S.iniPos!==SIDFREE[SIDFREE.length-1])S.iniPos=sidStep(1);}else{sfx('deny');return;}sfx('card');}
 const iniStr=()=>S.ini?onlyDigits(S.ini.map(i=>INI_CH[i]).join('')):'';
 // 메뉴·화면 전환을 패드로
 function padMenu(){

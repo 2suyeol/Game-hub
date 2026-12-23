@@ -109,7 +109,7 @@
     fields.forEach((x, k) => x.input.classList.toggle('on', k === fi));
     const slot = F && F.f.slots;
     if (slot) drawSlots(F);
-    const chars = slot ? (isFull(F) ? [] : [[...freeOf(F.f)[F.pick.length]]]) : F && F.f.inputmode === 'numeric' ? [DIGITS] : HANGUL;
+    const chars = slot ? (isFull(F) ? [] : [[...freeOf(F.f)[F.pick.length]].filter(ch => Records.pick(F.pick + ch) != null)]) : F && F.f.inputmode === 'numeric' ? [DIGITS] : HANGUL;
     const act = [{ t: '지우기', go: erase }, { t: last ? def.submit || '보내기' : '다음 칸', go: next, main: true }];
     if (chars === HANGUL) act.unshift({ t: '띄어쓰기', go: () => type(' ') });
     if (def.skip !== false) act.push({ t: def.skip || '넘어가기', go: () => cb.skip() });
