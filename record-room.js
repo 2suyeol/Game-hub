@@ -1,6 +1,6 @@
 /*
  * record-room.js — 관리자 화면. 홈 화면에서 노트북 키보드의 R을 누르면 열림
- * 게임별 순위 보기, 학번 찾기, 기록 고치기·추가·지우기, 파일로 저장, 비우기, 학번마다 쓴 기회 보고 돌려주기. 조이콘으로는 열거나 조작할 수 없음
+ * 게임별 순위 보기, 학번 찾기, 기록 고치기·추가·지우기, 파일로 저장, 비우기, 학번마다 총점과 쓴 기회 보고 돌려주기. 조이콘으로는 열거나 조작할 수 없음
  * 비밀번호(숫자 4자리)는 이 브라우저에만 저장됨. 구경하는 사람이 장난으로 여는 것을 막는 용도
  */
 (function(){
@@ -11,7 +11,7 @@
   const two = n => String(n).padStart(2, '0');
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${two(d.getHours())}:${two(d.getMinutes())}`; };
   const id = () => games[sel].id, pt = n => n.toLocaleString() + '점';
-  const turns = () => sel === games.length;                      // 왼쪽 목록의 마지막 '쓴 기회'를 보는 중
+  const turns = () => sel === games.length;                      // 왼쪽 목록의 마지막 '총점과 기회'를 보는 중
   const front = () => box.querySelector('nav button[aria-current=true]').focus();
 
   const css = `
@@ -35,6 +35,7 @@
 #room input::placeholder{color:var(--muted)}
 #room input:focus{outline:none;border-color:var(--lantern)}
 #room .bar input{width:10em;margin-left:.6em}
+#room .bar .avg{margin-left:.8em;color:var(--muted)}
 #room .bar .gold{margin-left:auto}
 #room .bar [aria-pressed=true]{background:var(--felt)}
 #room .scroll{flex:1;overflow:auto;min-height:0}
@@ -91,7 +92,7 @@
     });
 
     if (Turns.on){
-      const b = btn('turns', '쓴 기회', () => { sel = games.length; hot = null; draw(); front(); });
+      const b = btn('turns', '총점과 기회', () => { sel = games.length; hot = null; draw(); front(); });
       b.setAttribute('aria-current', turns()); b.append(el('small', '', Turns.all().length + '명')); nav.append(b);
     }
 
@@ -104,6 +105,8 @@
       const all = btn('gold', '모두 돌려주기', () => giveBack(() => Turns.clear(), '모든 학번의 기회를 돌려줬습니다')); all.disabled = !Turns.all().length;
       bar.append(all);
     } else {
+      const plays = Records.all(id());                          // 게임마다 평균이 비슷해야 총점이 공평함. 많이 다르면 records.js의 SCALE을 고침
+      if (plays.length) bar.append(el('span', 'avg', `평균 ${pt(Math.round(plays.reduce((s, r) => s + r.score, 0) / plays.length))}`));
       const one = btn('red', '이 게임만 비우기', () => askClear(games[sel])); one.disabled = !Records.all(id()).length;
       bar.append(btn('gold', '기록 추가', () => edit(null)), one);
     }
@@ -145,18 +148,20 @@
     });
     return t;
   }
-  /* 학번마다 쓴 기회. 게임이 중간에 끊겼을 때 돌려줌 */
+  /* 학번마다 총점과 쓴 기회. 총점은 칩을 줄 때 보고, 기회는 게임이 중간에 끊겼을 때 돌려줌 */
+  const name = g => (games.find(x => x.id === g) || { title: g }).title;
+  const parts = plays => plays.map(r => `${name(r.game)} ${r.score.toLocaleString()}`).join(', ');
   function turnTable(list){
     const t = el('table'), h = el('tr'), th = el('thead'), tb = el('tbody');
-    [['학번'], ['쓴 기회', 'r'], ['남은 기회', 'r'], [''], ['마지막으로 한 시각'], ['']].forEach(([s, c]) => h.append(el('th', c, s)));
+    [['학번'], ['총점', 'r'], ['게임마다 받은 점수'], ['쓴 기회', 'r'], ['마지막으로 한 시각'], ['']].forEach(([s, c]) => h.append(el('th', c, s)));
     th.append(h); t.append(th, tb);
     list.forEach(r => {
-      const tr = el('tr'), td = el('td', 'r');
+      const tr = el('tr'), td = el('td', 'r'), t = Turns.total(r.sid);
       const some = btn('', '1번 돌려주기', () => giveBack(() => Turns.give(r.sid), `학번 ${r.sid}에게 기회 1번을 돌려줬습니다`));
       const every = btn('', '모두 돌려주기', () => giveBack(() => Turns.give(r.sid, Turns.max), `학번 ${r.sid}의 기회를 모두 돌려줬습니다`));
       for (const b of [some, every]) b.setAttribute('aria-label', `${r.sid} ${b.textContent}`);
       td.append(some, every);
-      tr.append(el('td', '', r.sid), el('td', 'r', r.used + '번'), el('td', 'pt r', r.left + '번'), el('td', 'wide'), el('td', '', when(r.at)), td); tb.append(tr);
+      tr.append(el('td', '', r.sid), el('td', 'pt r', t.sum.toLocaleString()), el('td', 'wide', parts(t.plays)), el('td', 'r', `${Math.min(r.used, Turns.max)} / ${Turns.max}번`), el('td', '', when(r.at)), td); tb.append(tr);
     });
     return t;
   }
@@ -186,17 +191,18 @@
     const g = games[sel];
     modal({
       title: `${g.title} 기록 ${r ? '고치기' : '추가'}`, main: r ? '고치기' : '추가',
-      fields: [{ label: '학번', max: Records.slots.length, value: r && r.sid }, { label: '점수', max: 9, value: r && String(r.score) }],
+      fields: [{ label: '학번', max: Records.slots.length, value: r && r.sid }, { label: '점수', max: 5, value: r && String(r.score) }],
       submit([sid, score], bad){
         const n = Number(score), same = r && sid === r.sid, wrong = same ? '' : Records.check(sid);      // 학번을 안 고쳤으면 예전 학번이라도 그대로 둠
         if (wrong) return bad(wrong, 0);
         if (score === '' || !isFinite(n)) return bad('점수를 넣어 주세요', 1);
+        if (n > Records.MAX) return bad(`${pt(Records.MAX)}이 가장 높은 점수입니다`, 1);
         if (same && n === r.score){ box.querySelector('.ask').shut(); return; }
         if (r){
-          const old = bare(r), now = { ...old, sid, score: n, mark: r.mark || '직접 고침' }; Records.replace(old, now); hot = now;
+          const old = bare(r), now = { ...old, sid, score: n, mark: r.mark || '직접 고침' }; if (n !== r.score) delete now.raw; Records.replace(old, now); hot = now;
           undo = { back: () => Records.replace(now, old), text: '기록을 고쳤습니다 (' + [same ? `학번 ${sid}` : `학번 ${r.sid} → ${sid}`, n === r.score ? pt(n) : `${pt(r.score)} → ${pt(n)}`].join(', ') + ')' };
         } else {
-          Records.add(g.id, { sid, score: n, mark: '직접 추가' }); const now = hot = Records.all(g.id).pop();
+          Records.add(g.id, { sid, score: n, mark: '직접 추가' }, true); const now = hot = Records.all(g.id).pop();
           undo = { back: () => Records.remove(now), text: `기록을 추가했습니다 (학번 ${sid}, ${pt(n)})` };
         }
         if (mode === 'rank' && !Records.ranks(g.id).some(x => x.at === hot.at)) undo.text += '. 순위에는 이 학번의 더 좋은 기록이 보입니다';
@@ -223,16 +229,17 @@
   /* 비우기는 되돌릴 수 없으므로 한 번 더 물어봄 */
   function askClear(g){
     const n = g ? Records.all(g.id).length : Records.snapshot().length;
-    modal({ title: `${g ? g.title : '모든 게임'}의 기록 ${n}개를 지울까요?`, note: '지우면 되돌릴 수 없습니다. 필요하면 먼저 파일로 저장하세요.' + (g || !Turns.on ? '' : ' 쓴 기회도 모두 처음으로 돌아갑니다.'),
+    modal({ title: `${g ? g.title : '모든 게임'}의 기록 ${n}개를 지울까요?`, note: '지우면 되돌릴 수 없습니다. 필요하면 먼저 파일로 저장하세요.' + (g || !Turns.on ? '' : ' 총점과 쓴 기회도 모두 처음으로 돌아갑니다.'),
       actions: [btn('gold', '파일로 저장', download), btn('red', '지우기', () => { Records.clear(g ? g.id : undefined); if (!g) Turns.clear(); undo = hot = null; draw(); front(); })] });
   }
 
-  /* 엑셀에서 바로 열리는 CSV. 게임마다 한 사람에 한 줄 */
+  /* 엑셀에서 바로 열리는 CSV. 게임마다 한 사람에 한 줄, 맨 아래에 총점. '원래 점수'는 10,000점 만점으로 바꾸기 전 점수 */
   function csv(){
     const q = v => '"' + String(v).replace(/"/g, '""') + '"';
     const sid = s => /^0\d+$/.test(s) ? q(`="${s}"`) : q(/^[=+\-@]/.test(s) ? "'" + s : s);        // 0으로 시작하는 학번의 0이 사라지지 않게
-    const out = [['게임', '순위', '학번', '점수', '내용', '한 판 수', '시각', '비고'].map(q).join(',')];
-    games.forEach(g => Records.ranks(g.id).forEach((r, i) => out.push([q(g.title), i + 1, sid(r.sid), r.score, q(r.info || ''), r.plays, q(when(r.at)), q(r.mark || '')].join(','))));
+    const out = [['게임', '순위', '학번', '점수', '내용', '한 판 수', '시각', '비고', '원래 점수'].map(q).join(',')];
+    games.forEach(g => Records.ranks(g.id).forEach((r, i) => out.push([q(g.title), i + 1, sid(r.sid), r.score, q(r.info || ''), r.plays, q(when(r.at)), q(r.mark || ''), r.raw == null ? '' : r.raw].join(','))));
+    if (Turns.on) Turns.all().map(t => ({ ...t, ...Turns.total(t.sid) })).sort((a, b) => b.sum - a.sum).forEach((t, i) => out.push([q('총점'), i + 1, sid(t.sid), t.sum, q(parts(t.plays)), t.used, q(when(t.at)), q(''), ''].join(',')));
     return '\uFEFF' + out.join('\r\n') + '\r\n';
   }
   function download(){

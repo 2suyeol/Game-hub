@@ -37,7 +37,7 @@ h1{font-weight:400;font-size:13vmin;line-height:1.1}
 body.dark #foot b{color:#0b0e16}
 </style>
 <script src="../../hub-sdk.js"></script>
-<script src="../../records.js"></script>
+<script src="../../records.js?v=10"></script>
 <script src="../../joy-guide.js"></script>
 </head>
 <body>
@@ -68,7 +68,7 @@ const PRACTICE = [
   { rule: '', range: [2, 4], show: () => true, pass: .5 },
   { rule: '숫자가 사라져도 속으로 세세요.', range: [3, 6], show: t => t < 1, pass: 1 }
 ];
-const PERFECT = .05, ZERO = 1.5, BONUS = 500, GIVE_UP = 5;   // 완벽 판정, 0점이 되는 오차, 완벽 보너스, 목표를 이만큼 넘기면 자동 종료 (초)
+const FULL = 2000, PERFECT = .05, ZERO = .85, GIVE_UP = 5;   // 한 라운드 만점(다섯 라운드에 10,000점), 만점을 받는 오차, 0점이 되는 오차, 목표를 이만큼 넘기면 자동 종료 (초)
 
 const $ = id => document.getElementById(id);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -168,7 +168,7 @@ function stop(at, late){
   const t = Math.round((at - startAt) / 10) / 100;          // 화면에 보이는 소수 둘째 자리로 판정
   const diff = Math.round((t - target) * 100) / 100, err = Math.abs(diff), perfect = err <= PERFECT;
   if (practice){ judgePractice(t, diff, err, late); return; }
-  const gain = late ? 0 : Math.round(1000 * Math.max(0, 1 - err / ZERO) ** 2) + (perfect ? BONUS : 0);
+  const gain = late ? 0 : Math.round(FULL * Math.min(1, Math.max(0, (ZERO - err) / (ZERO - PERFECT))) ** 2.3);
   total += gain; if (perfect) perfects++;
   go('judge');
   view({

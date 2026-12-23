@@ -158,7 +158,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 .chips svg{width:calc(4.6*var(--u));filter:drop-shadow(0 calc(.4*var(--u)) calc(.5*var(--u)) rgba(0,0,0,.5))}
 .chips .gone{opacity:.24;filter:grayscale(1)}
 
-/* 한 게임이 끝난 뒤: 점수, 순위, 남은 기회 */
+/* 한 게임이 끝난 뒤: 점수, 순위, 남은 기회. 모두 끝나면 총점 */
 #done{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:1fr auto;outline:none;font-size:calc(2.6*var(--u));font-weight:700;
   background:radial-gradient(ellipse at 50% 40%,#1f8a63,var(--felt) 45%,#072a1e);animation:rise .3s ease both}
 #done .top{display:flex;align-items:center;justify-content:center;gap:calc(9*var(--u));padding:calc(5*var(--u)) calc(6*var(--u)) 0}
@@ -175,11 +175,11 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #done .chips svg{width:calc(7*var(--u))}
 #done .chips .now{animation:spend .7s .5s ease both}
 #done .say{font-family:var(--display);font-weight:400;font-size:calc(5.2*var(--u));line-height:1.1}
+#done .so{font-size:calc(3.2*var(--u))} #done .so b{font-family:var(--display);font-weight:400;font-size:1.3em;color:var(--lantern)}
 #done .go{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-#done.out{grid-template-rows:1fr}
-#done.out .end{align-content:center;background:none;border:0;gap:calc(4*var(--u))}
-#done.out .say{font-size:calc(9*var(--u))}
-#done.last .top + .end .say{color:var(--lantern);font-size:calc(6.4*var(--u))}
+#done.sum h2{font-size:calc(6*var(--u))} #done.sum .score{font-size:calc(17*var(--u));color:var(--lantern)}
+#done.sum li{height:calc(9*var(--u));font-size:calc(3.8*var(--u))} #done.sum li.none{color:var(--muted)}
+#done.sum .say{color:var(--lantern);font-size:calc(6.4*var(--u))}
 @keyframes spend{from{opacity:1;filter:none;transform:none}40%{transform:translateY(-45%) rotate(20deg)}to{opacity:.24;filter:grayscale(1);transform:none}}
 #hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:90vw;background:rgba(26,12,16,.9);color:var(--paper);
   padding:10px 22px;border-radius:999px;font-size:17px;z-index:4;opacity:0;transition:opacity .3s;pointer-events:none}
@@ -214,13 +214,13 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=9"></script>
-<script src="joycon.js?v=9"></script>
-<script src="joy-check.js?v=9"></script>
-<script src="pad-form.js?v=9"></script>
-<script src="turns.js?v=9"></script>
-<script src="records.js?v=9"></script>
-<script src="record-room.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="joycon.js?v=10"></script>
+<script src="joy-check.js?v=10"></script>
+<script src="pad-form.js?v=10"></script>
+<script src="turns.js?v=10"></script>
+<script src="records.js?v=10"></script>
+<script src="record-room.js?v=10"></script>
 </head>
 <body>
 
@@ -420,8 +420,10 @@ function move(dx, dy){
 }
 
 /* ---------- 한 사람에 정해진 판 수만 (turns.js, config.js의 plays) ----------
-   처음에 학번을 받고(door) → 게임을 고르고 → 본게임이 시작되면 기회가 한 번 줄고 → 끝나면 그 학번으로 저장하고 결과를 보여줌(done) */
-let me = '', door = false, begun = false, done = false, over = false, overAt = 0;      // begun: 본게임이 시작됨, done: 끝까지 함, over: 결과 화면이 떠 있음
+   처음에 학번을 받고(door) → 게임을 고르고 → 본게임이 시작되면 기회가 한 번 줄고 → 끝나면 그 학번으로 저장하고 결과를 보여줌(done)
+   → 다 쓰면 총점을 보여주고(showSum) 처음으로 */
+let me = '', door = false, begun = false, done = false, over = '', overAt = 0;      // begun: 본게임이 시작됨, done: 끝까지 함, over: 떠 있는 결과 화면 ('game' 한 게임, 'sum' 총점)
+const HOLD = { game: 20000, sum: 120000 };               // 결과 화면이 저절로 넘어가기까지. 총점은 칩을 받을 때까지 보고 있어야 해서 김
 const chipRow = (left, now) => `<div class="chips">${Array.from({ length: Turns.max }, (_, i) => CHIP.replace('<svg', `<svg class="${i < left ? '' : i === left && now ? 'gone now' : 'gone'}"`)).join('')}</div>`;
 
 /* 연결 안내가 걷히고 아무도 하고 있지 않으면 학번 칸을 띄움. 상태가 바뀔 때마다 부름 */
@@ -437,7 +439,7 @@ function showDoor(){
 }
 function signIn(sid){
   const bad = Records.check(sid); if (bad) return bad;
-  if (!Turns.left(sid)) return '기회를 전부 소진한 학번입니다';
+  if (!Turns.left(sid)) return `기회를 전부 소진한 학번입니다 (총점 ${Turns.total(sid).sum.toLocaleString()}점)`;
   me = sid; lastActivity = performance.now(); showDoor(); drawMe(); deal();
 }
 function signOut(){ me = ''; drawMe(); select(0); showDoor(); }
@@ -452,41 +454,55 @@ function useTurn(){ if (me && !begun){ begun = true; Turns.use(me); } }
 /* 게임이 끝나 기록을 남길 차례. 게임이 직접 저장하는 경우에는 학번을 보내고 저장될 때까지 잠깐 기다림 */
 function finish(o, data){
   if (over) return;
-  useTurn(); done = over = true; overAt = performance.now(); showHint('');
+  useTurn(); done = true; over = 'game'; overAt = performance.now(); showHint('');
   const g = current, from = Date.now(), mine = () => Records.all(g.id).filter(r => r.sid === me && r.at >= from).pop();
   if (data) Records.add(g.id, Object.assign({}, data, { sid: me })); else toGame({ type: 'form', values: { sid: me } });
   const wait = n => { const row = mine(); if (current !== g) return; row || n > 20 ? showDone(g, row, o.big) : setTimeout(wait, 50, n + 1); };
   wait(0);
 }
-function showDone(g, row, big){
-  over = true; overAt = performance.now();
-  const box = $('#done'), left = Turns.left(me), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  box.replaceChildren(); box.className = (left ? '' : 'last') + (g ? '' : ' out');
-  if (g){
-    const ranks = Records.ranks(g.id), at = ranks.findIndex(r => r.sid === me), top = el('div', 'top'), mine = el('div', 'mine'), list = el('ol');
-    const text = String(row ? row.score : big || 0);
-    mine.append(el('h2', '', g.title), el('div', 'score', /^\d+$/.test(text) ? Number(text).toLocaleString() + '점' : text));
-    if (row && at >= 0){
-      const best = ranks[at].at === row.at;                  // 순위는 학번마다 가장 잘한 판으로 매김
-      mine.append(el('div', 'place', `${best ? '' : '내 순위 '}${at + 1}위`));
-      if (row.info) mine.append(el('p', '', row.info));
-      if (!best) mine.append(el('p', '', `내 최고 기록 ${ranks[at].score.toLocaleString()}점`));
-    } else mine.append(el('p', '', '기록을 저장하지 못했습니다'));
-    ranks.map((r, i) => [r, i]).filter(([, i]) => i < (at > 4 ? 4 : 5) || i === at).forEach(([r, i]) => {
-      const li = el('li', i === at ? 'me' : ''); li.append(el('i', '', i + 1), el('span', '', r.sid), el('span', '', r.score.toLocaleString())); list.append(li);
-    });
-    top.append(mine, list); box.append(top);
-  }
-  const end = el('div', 'end'), go = el('button', 'go'); go.type = 'button'; go.tabIndex = -1;
-  end.innerHTML = chipRow(left, true);
-  go.append(el('span', 'key', 'A'), left ? '다음 게임 고르기' : '처음 화면으로'); go.onclick = next;
-  end.append(el('div', 'say', left ? `남은 기회 ${left}번` : '기회를 전부 소진하였습니다'), go);
-  box.append(end); box.hidden = false; box.focus(); $('#toast').classList.remove('show');
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+/* 결과 화면을 채우고 띄움. mine 왼쪽의 큰 점수, list 오른쪽 목록, say 아래에 나올 줄들, go A를 누르면 */
+function showOver(kind, mine, list, say, go){
+  over = kind; overAt = performance.now();
+  const box = $('#done'), top = make('div', 'top'), end = make('div', 'end'), b = make('button', 'go');
+  box.className = kind === 'sum' ? 'sum' : '';
+  top.append(mine, list); end.innerHTML = chipRow(Turns.left(me), kind === 'game');
+  b.type = 'button'; b.tabIndex = -1; b.append(make('span', 'key', 'A'), go); b.onclick = next;
+  end.append(...say, b); box.replaceChildren(top, end);
+  box.hidden = false; box.focus(); $('#toast').classList.remove('show');
 }
-/* 결과 화면 다음: 기회가 남았으면 홈, 다 썼으면 처음 화면 */
+function showDone(g, row, big){
+  const left = Turns.left(me), all = Turns.total(me), ranks = Records.ranks(g.id), at = ranks.findIndex(r => r.sid === me), mine = make('div', 'mine'), list = make('ol'), say = [];
+  const text = String(row ? row.score : big || 0);
+  mine.append(make('h2', '', g.title), make('div', 'score', /^\d+$/.test(text) ? Number(text).toLocaleString() + '점' : text));
+  if (row && at >= 0){
+    const best = ranks[at].at === row.at;                  // 순위는 학번마다 가장 잘한 판으로 매김
+    mine.append(make('div', 'place', `${best ? '' : '내 순위 '}${at + 1}위`));
+    if (row.info) mine.append(make('p', '', row.info));
+    if (!best) mine.append(make('p', '', `내 최고 기록 ${ranks[at].score.toLocaleString()}점`));
+  } else mine.append(make('p', '', '기록을 저장하지 못했습니다'));
+  ranks.map((r, i) => [r, i]).filter(([, i]) => i < (at > 4 ? 4 : 5) || i === at).forEach(([r, i]) => {
+    const li = make('li', i === at ? 'me' : ''); li.append(make('i', '', i + 1), make('span', '', r.sid), make('span', '', r.score.toLocaleString())); list.append(li);
+  });
+  if (left) say.push(make('div', 'say', `남은 기회 ${left}번`));
+  if (left && all.plays.length > 1){ const s = make('div', 'so', '지금까지 합계 '); s.append(make('b', '', all.sum.toLocaleString() + '점')); say.push(s); }
+  showOver('game', mine, list, say, left ? '다음 게임 고르기' : '총점 보기');
+}
+/* 기회를 다 쓴 뒤의 총점. 이 점수로 칩을 받음 */
+function showSum(){
+  const { plays, sum } = Turns.total(me), mine = make('div', 'mine'), list = make('ol');
+  mine.append(make('h2', '', `${me} 총점`), make('div', 'score', sum.toLocaleString() + '점'));
+  for (let i = 0; i < Turns.max; i++){
+    const r = plays[i], g = r && games.find(g => g.id === r.game), li = make('li', r ? '' : 'none');
+    li.append(make('i', '', i + 1), make('span', '', r ? g ? g.title : r.game : '기록 없음'), make('span', '', (r ? r.score : 0).toLocaleString())); list.append(li);
+  }
+  showOver('sum', mine, list, [make('div', 'say', '기회를 전부 소진하였습니다')], '처음 화면으로');
+}
+/* 결과 화면 다음: 기회가 남았으면 홈, 다 썼으면 총점을 거쳐 처음 화면 */
 function next(){
-  if (!over || $('#done').hidden || performance.now() - overAt < 900) return;         // 게임에서 누르던 버튼이 이어지지 않게
-  over = false; $('#done').hidden = true; lastActivity = performance.now();
+  if (!over || $('#done').hidden || performance.now() - overAt < (over === 'sum' ? 2000 : 900)) return;         // 게임에서 누르던 버튼이 이어지지 않게
+  if (over === 'game' && !Turns.left(me)){ showSum(); return; }
+  over = ''; $('#done').hidden = true; lastActivity = performance.now();
   if (current) exitGame(); else signOut();
 }
 
@@ -728,7 +744,7 @@ frame.addEventListener('load', () => {
 
 function exitGame(msg){
   if (!current) return;
-  const ended = done; done = false; over = false; $('#done').hidden = true;
+  const ended = done; done = false; over = ''; $('#done').hidden = true;
   toGame({ type: 'exit' });                     // 게임이 카메라·소리를 정리할 기회
   current = null; padOverride = null; homeHeld = false; useRightOnly(false);
   cursor.style.display = 'none'; ring.style.display = 'none';
@@ -743,7 +759,7 @@ function exitGame(msg){
   applyPad();
   if (me && begun){
     begun = false; drawMe();
-    if (!Turns.left(me)){ if (!ended) showDone(); else signOut(); return; }
+    if (!Turns.left(me)){ if (!ended) showSum(); else signOut(); return; }
     if (!ended) msg = `기회 1번을 썼습니다. 남은 기회 ${Turns.left(me)}번`;
   }
   if (msg) toast(msg);
@@ -833,7 +849,7 @@ function loop(now){
   } else ring.style.display = 'none';
 
   const idle = now - lastActivity > C.idleSeconds * 1000;
-  if (over && now - overAt > 20000) next();                       // 결과 화면을 두고 가도 다음 사람이 할 수 있게
+  if (over && now - overAt > HOLD[over]) next();                       // 결과 화면을 두고 가도 다음 사람이 할 수 있게
   else if (!current && !over && idle && Turns.on && !RecordRoom.isOpen && !JoyCheck.isOpen){          // 자리를 비우면 처음 화면으로
     lastActivity = now;
     if (me) signOut(); else if (door){ door = false; showDoor(); }   // 넣다 만 학번도 지움

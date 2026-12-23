@@ -1,5 +1,6 @@
 /*
  * turns.js — 한 사람이 할 수 있는 게임 수. 학번마다 쓴 기회를 이 브라우저에 저장함
+ * 이번에 한 판들의 총점도 여기서 냄. 기회를 돌려받아 더 했으면 가장 잘한 판들만 정해진 수만큼 더함
  * 몇 번까지인지는 config.js의 plays. 0이면 제한이 없고, 게임이 끝날 때마다 학번을 물음
  */
 (function(){
@@ -13,13 +14,19 @@
   function store(t){ mem = t; try{ localStorage.setItem(KEY, JSON.stringify(t)); }catch(e){} }
   const used = sid => { const t = load()[sid]; return t && t.n > 0 ? t.n : 0; };
 
+  function total(sid){
+    const from = (load()[sid] || {}).from || 0;                              // 첫 판을 시작한 때. 그 전에 남긴 기록은 더하지 않음
+    const plays = Records.snapshot().filter(r => r.sid === sid && r.at >= from).sort((a, b) => b.score - a.score).slice(0, max).sort((a, b) => a.at - b.at);
+    return { plays, sum: plays.reduce((s, r) => s + r.score, 0) };
+  }
+
   window.Turns = {
-    max, on: max > 0, used,
+    max, on: max > 0, used, total,
     left: sid => Math.max(0, max - used(sid)),
-    use(sid){ store(Object.assign({}, load(), { [sid]: { n: used(sid) + 1, at: Date.now() } })); },
+    use(sid){ const at = Date.now(), n = used(sid); store(Object.assign({}, load(), { [sid]: { n: n + 1, at, from: n && load()[sid].from || at } })); },
     give(sid, n = 1){                                                        // 기회 돌려주기
       const t = Object.assign({}, load()), k = Math.min(used(sid), max) - n;
-      if (k > 0) t[sid] = { n: k, at: t[sid].at }; else delete t[sid];
+      if (k > 0) t[sid] = Object.assign({}, t[sid], { n: k }); else delete t[sid];
       store(t);
     },
     clear(){ store({}); },

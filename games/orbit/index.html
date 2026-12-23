@@ -7,7 +7,7 @@
   <div class="cockpit-vignette" aria-hidden="true"></div>
   <header class="toolbar">
     <strong class="brand">ORBIT<span>DEFENSE / 3D</span></strong>
-    <div class="hud" aria-label="게임 상태"><div><span>점수</span><b id="scoreValue">00000</b></div><div><span>남은 시간</span><b id="timeValue">60</b></div><div class="shield-stat"><span>방어막</span><b id="livesValue" aria-label="방어력 5">●●●●●</b></div></div>
+    <div class="hud" aria-label="게임 상태"><div><span>점수</span><b id="scoreValue">0</b></div><div><span>남은 시간</span><b id="timeValue">60</b></div><div class="shield-stat"><span>방어막</span><b id="livesValue" aria-label="방어력 5">●●●●●</b></div></div>
     <div class="actions"><button id="autoFire" aria-pressed="true">자동 사격 켜짐</button><button id="pauseGame" disabled>일시정지</button><button id="soundButton" aria-pressed="false">소리 켜기</button></div>
   </header>
   <div class="aim" id="aim" hidden aria-label="조이콘 조준점"><span></span></div>
@@ -36,5 +36,5 @@
   <section class="renderer-error" id="rendererError" hidden role="alert"><span class="eyebrow">GRAPHICS CHECK</span><h2>3D 화면을 확인해주세요</h2><p id="rendererMessage">그래픽 연결을 복구하는 중입니다. 복구되면 게임이 이어집니다.</p></section>
   <footer class="status-bar"><span id="statusText" role="status">조준 대기</span><span class="coordinates">X <b id="xValue">—</b> / Y <b id="yValue">—</b></span></footer>
 </main>
-<script src="../../hub-sdk.js"></script><script src="../../records.js"></script><script src="../../joy-guide.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
+<script src="../../hub-sdk.js"></script><script src="../../records.js?v=10"></script><script src="../../joy-guide.js"></script><script src="motion.js"></script><script src="input-link.js"></script><script src="space-math.js"></script><script src="game-engine.js"></script><script type="module" src="boot.js"></script>
 </body></html>

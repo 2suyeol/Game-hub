@@ -48,6 +48,8 @@
     t.style.left = x + '%'; t.style.setProperty('--at', (at - x + half) / half * 50 + '%');
   }
   const nudge = (...ids) => ids.forEach(id => { const c = $(id).classList; c.remove('nudge'); void $(id).offsetWidth; c.add('nudge'); });
+  // 칩을 10,000점 만점 점수로. plus: 방금 얻은 칩이 화면의 점수로는 얼마인지
+  const P = n => Records.points('joker', n), plus = n => '+' + fmt(P(S.chips) - P(S.chips - n));
   function gain(text, color, pos = ''){ const g = $('gain'); g.textContent = text; g.style.color = color; g.className = 'shade ' + pos; void g.offsetWidth; g.classList.add('go'); }
   function hud(on){
     for (const id of ['chips', 'who', 'dlName', 'meName']) $(id).hidden = !on;
@@ -108,7 +110,7 @@
     if (joker) await strike(who, target, res);
     else {
       Sound.coin(toMe && who === 'me' ? S.streak : 1); Scene.sparks(h.x, h.y, ['#ffe07a', '#f0b93a', '#fff3c4'], 14);
-      if (who === 'me' && toMe){ say(S.streak > 1 ? `금화 연속 ${S.streak}번! 칩을 더 많이 얻고 한 번 더 해요.` : '금화! 칩을 얻고 한 번 더 해요.'); gain('+' + fmt(res.chips), '#ffc95c', 'side'); }
+      if (who === 'me' && toMe){ say(S.streak > 1 ? `금화 연속 ${S.streak}번! 점수를 더 많이 얻고 한 번 더 해요.` : '금화! 점수를 얻고 한 번 더 해요.'); gain(plus(res.chips), '#ffc95c', 'side'); }
       else if (who === 'dl' && !toMe) V.face = 'smile';
       sync(); await wait(820);
       await tween(h, toMe ? who === 'me' ? { x: 34, y: 22, k: .1 } : { x: 240, y: 300, k: .5 } : { x: 310, y: 130, k: .12 }, 240);      // 금화는 받은 쪽이 챙겨 감
@@ -290,16 +292,16 @@
         await finish('하트가 모두 떨어졌어요', cleared ? `딜러 ${cleared}명을 이겼어요.` : '처음에 보여주는 장수를 외워 두면 유리해요.', cleared); return;
       }
       cleared++; const bonus = R.win(S), last = st === R.STAGES.length - 1; V.face = 'hurt'; V.cracks = 5; Sound.win(); V.shake = 10; Scene.sparks(240, 80, ['#ffe07a', '#f0b93a', '#ff3b6e'], 40); await wait(700); quiet(tween(V, { rise: 0 }, 700));
-      gain('이겼어요! +' + fmt(bonus), '#ffc95c', 'top'); await wait(1300);
+      gain('이겼어요! ' + plus(bonus), '#ffc95c', 'top'); await wait(1300);
       if (last) await finish('하우스를 이겼어요!', '세 딜러를 모두 쓰러뜨렸어요.', cleared);
     }
   })());
   async function finish(title, text, cleared){
     Sound.stopMusic(); S.cleared = cleared; hud(false); go('result');
-    panel(`<h2>${title}</h2><div class="num">칩 ${fmt(S.chips)}</div><p>${text}</p>`); await wait(2300);
+    panel(`<h2>${title}</h2><div class="num">${fmt(P(S.chips))}점</div><p>${text}</p>`); await wait(2300);
     if (!Hub.inHub){ rank(); return; }                       // 따로 열었을 때는 입력칸이 없음
     go('entry'); panel('');
-    Hub.setPad('form', { title: '기록을 남기시겠어요?', big: '칩 ' + fmt(S.chips), hint: `이긴 딜러 ${cleared}명. 칩이 같으면 빨리 고른 사람이 위예요.`,
+    Hub.setPad('form', { title: '기록을 남기시겠어요?', big: fmt(P(S.chips)) + '점', hint: `이긴 딜러 ${cleared}명. 점수가 같으면 빨리 고른 사람이 위예요.`,
       fields: [{ id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }], submit: '기록 등록', skip: '등록 없이 넘어가기' });
   }
   function save(sid){
@@ -313,7 +315,7 @@
   }
   function rank(){
     go('rank');
-    panel(`<h2>${mine ? `${esc(mine.sid)} 님은 ${mine.rank}위` : '칩 ' + fmt(S.chips)}</h2>${mine && !mine.up ? `<p>이번 칩 ${fmt(mine.score)}, 내 최고 기록 ${fmt(mine.best)}</p>` : ''}${table(6)}<p><kbd>A</kbd>처음으로</p>`); Hub.setPad('dpad');
+    panel(`<h2>${mine ? `${esc(mine.sid)} 님은 ${mine.rank}위` : fmt(P(S.chips)) + '점'}</h2>${mine && !mine.up ? `<p>이번 점수 ${fmt(mine.score)}, 내 최고 기록 ${fmt(mine.best)}</p>` : ''}${table(6)}<p><kbd>A</kbd>처음으로</p>`); Hub.setPad('dpad');
   }
   function menu(){
     cancel(); endTutorial(); clean(); hud(false); Sound.stopMusic(); go('menu'); mine = null; S = null; V.S = null; V.stage = Math.floor(Math.random() * 3); V.rise = 1; V.cracks = 0; V.deckN = 0; V.turn = 'menu';
@@ -343,7 +345,8 @@
       if (w.mode === 'turn' && left < 4 && Math.ceil(left * 2) !== w.tick){ w.tick = Math.ceil(left * 2); Sound.tick(); }
       if (left <= 0) done(w.mode === 'turn' ? { target: 'me', late: true } : undefined);
     }
-    if (S && chipShown !== S.chips){ const d = S.chips - chipShown; chipShown = Math.abs(d) < 8 ? S.chips : chipShown + d * .12; $('chipN').textContent = fmt(chipShown); }
+    const chips = S ? P(S.chips) : chipShown;
+    if (chipShown !== chips){ const d = chips - chipShown; chipShown = Math.abs(d) < 8 ? chips : chipShown + d * .12; $('chipN').textContent = fmt(chipShown); }
     for (const id of ['dlName', 'meName', 'count']) $(id).style.opacity = 1 - V.dark;
     Scene.draw(now); requestAnimationFrame(loop);
   })(performance.now());

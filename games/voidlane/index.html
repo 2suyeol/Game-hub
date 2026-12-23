@@ -11,7 +11,7 @@ body{display:flex;align-items:center;justify-content:center}
 #c{display:block;background:#05060d;outline:none}
 </style>
 <script src="../../hub-sdk.js"></script>
-<script src="../../records.js"></script>
+<script src="../../records.js?v=10"></script>
 <script src="../../joy-guide.js"></script>
 <script src="hub-link.js"></script>
 </head>
@@ -71,7 +71,10 @@ const masterVol=()=>FEST?0.8*FCFG.vol/10:0.8;
 const RANKS=()=>window.Records?Records.ranks('voidlane'):[];
 const topScore=()=>{const r=RANKS()[0];return r?r.score:0;};
 const topList=()=>RANKS().slice(0,10).map(r=>({n:r.sid,s:r.score}));
-const rankOf=score=>window.Records?Records.place('voidlane',score):1;
+// 화면에 보이는 점수는 10,000점 만점으로 바꾼 것 (records.js의 SCALE). S.score는 바꾸기 전 점수
+const PT=n=>window.Records?Records.points('voidlane',n):Math.floor(n);
+const plus=n=>{const was=PT(S.score);S.score+=n;return PT(S.score)-was;};      // 점수를 더하고, 보이는 점수로 얼마나 늘었는지 돌려줌
+const rankOf=n=>window.Records?Records.place('voidlane',PT(n)):1;
 const KFONT="'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
 const MONO="'Consolas','SFMono-Regular','Menlo','DejaVu Sans Mono','Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',monospace";
 
@@ -385,7 +388,7 @@ const EVO=[
   {id:'gravity',from:'orbit', with:'magnet',name:'중력 위성',  col:'#9fe8ff',d:'위성 4개가 큰 탄까지 빨아들여요'}
 ];
 const EVOM={};EVO.forEach(v=>EVOM[v.id]=v);
-const UPGM={score:{id:'score',type:'su',name:'보급 물자',max:99,col:'#ffe27a',d:()=>'점수 5,000점'}};UPG.forEach(u=>UPGM[u.id]=u);
+const UPGM={score:{id:'score',type:'su',name:'보급 물자',max:99,col:'#ffe27a',d:()=>'점수를 더 받아요'}};UPG.forEach(u=>UPGM[u.id]=u);
 for(const v of EVO)UPGM['evo:'+v.id]={id:'evo:'+v.id,type:'evo',evoId:v.id,name:v.name,max:1,col:v.col,d:()=>v.d};
 // 기체별 메인샷 패턴
 const PAT_FRONT={
@@ -848,7 +851,7 @@ function damageBoss(d,byBomb){
 }
 function nextPhase(killed){
   const B=S.boss;S.lasers.length=0;cancelBullets(true);
-  if(killed){gainExp(15);if(B.clean){const bonus=20000*(B.ph+1)*(1+S.rank)*(1+0.5*STG());S.score+=bonus;fxText(W/2,150,'격파 보너스 +'+bonus,'#ffe27a',22);}sfx('brk');}
+  if(killed){gainExp(15);if(B.clean){const bonus=20000*(B.ph+1)*(1+S.rank)*(1+0.5*STG());fxText(W/2,150,'격파 보너스 +'+num(plus(bonus)),'#ffe27a',22);}sfx('brk');}
   explode(B.x,B.y,1,[1,2,4][B.ph]);S.hitstop=Math.max(S.hitstop,5);
   if(B.ph>=BD().hp.length-1){bossDie();return;}
   B.ph++;B.hp=B.max=BD().hp[B.ph]*bossMul();B.t=0;B.inv=100;B.clean=1;spellBanner(B.ph);
@@ -862,9 +865,9 @@ function bossDie(){
 }
 function stageClear(){
   const P=S.player,kr=S.spawned?S.kills/S.spawned:0;
-  const res={base:Math.floor(S.score),kill:Math.round(kr*100),killB:Math.round(kr*kr*600)*100,
+  const res={base:PT(S.score),kill:Math.round(kr*100),killB:Math.round(kr*kr*600)*100,
     lifeB:P.lives*30000*(1+S.rank),bombB:P.bombs*8000*(1+S.rank),graze:S.graze,cont:S.continues,deaths:S.deaths};
-  S.score+=res.killB+res.lifeB+res.bombB;res.total=Math.floor(S.score);res.lv=S.lv;
+  for(const k of['killB','lifeB','bombB'])res[k]=plus(res[k]);res.total=PT(S.score);res.lv=S.lv;
   S.pb.length=0;S.eb.length=0;S.lasers.length=0;
   res.core=awardCores(true);
   S.res=res;S.mode='clear';S.menuT=0;S.idle=0;S.player.inv=0;saveHi();BGM.set('clear');
@@ -914,7 +917,7 @@ function collect(it,V){
     case 'c':S.score+=V;gainExp(1);sfx('item');break;
     case 'cs':S.score+=Math.round(V/40)*10;gainExp(0.2);sfx('item');break;
     case 'P':if(S.tut)S.tut.gotP=1;if(P.power<4){P.power++;sfx('power');fxText(P.x,P.y-24,P.power>=4?'주포 최대!':'주포 강화!','#ff7a8a',18);}
-             else{S.score+=10000;fxText(P.x,P.y-24,'+10000','#ffe27a',13);sfx('item');}break;
+             else{fxText(P.x,P.y-24,'+'+plus(10000),'#ffe27a',13);sfx('item');}break;
     case 'B':P.bombs=Math.min(6,P.bombs+1);sfx('bombget');fxText(P.x,P.y-24,'폭탄 +1','#5dffa8',18);break;
   }
 }
@@ -948,7 +951,7 @@ function doGraze(b){
   if(S.fx.length<FX_CAP-100)fxP((b.x+P.x)/2,(b.y+P.y)/2,(fr()-.5)*3,(fr()-.5)*3,10,'#ffffff',2,'p');
   if(S.gauge>=GAUGE_MAX){S.gauge-=GAUGE_MAX;
     if(P.bombs<6){P.bombs++;fxText(P.x,P.y-26,'폭탄 +1','#5dffa8',18);sfx('bombget');}
-    else{S.score+=20000;fxText(P.x,P.y-26,'+20000','#ffe27a',13);}}
+    else{fxText(P.x,P.y-26,'+'+plus(20000),'#ffe27a',13);}}
 }
 function checkExtend(){
   if(FEST)return;   // 축제판은 잔기가 점수나 스테이지로 늘지 않음 (긴급 수리 카드로만)
@@ -1398,8 +1401,8 @@ function drawHUD(){
   g=ctx.createLinearGradient(0,H-58,0,Y1);g.addColorStop(0,'rgba(3,4,10,0)');g.addColorStop(1,'rgba(3,4,10,.75)');ctx.fillStyle=g;ctx.fillRect(-OX,H-58,W+2*OX,58+OY);
   // 왼쪽 위: 점수와 목표
   ctx.globalAlpha=HUDT;ctx.textBaseline='middle';ctx.textAlign='left';
-  ctx.font='900 30px '+KFONT;ctx.fillStyle='#fff';ctx.fillText(num(S.score),X0+16,Y0+25);
-  const top=HUDTOP.s,lead=S.score>top;ctx.font='800 15px '+KFONT;ctx.fillStyle=lead&&S.score>0?Y:'#aebbe0';
+  ctx.font='900 30px '+KFONT;ctx.fillStyle='#fff';ctx.fillText(num(PT(S.score)),X0+16,Y0+25);
+  const top=HUDTOP.s,lead=PT(S.score)>top;ctx.font='800 15px '+KFONT;ctx.fillStyle=lead&&S.score>0?Y:'#aebbe0';
   ctx.fillText(top<=0?'첫 도전!':lead?(FEST?'지금 1위!':'최고 기록!'):(FEST?'1위  ':'최고 기록  ')+num(top),X0+17,Y0+52);
   // 오른쪽 위: 남은 기체 / 폭탄 (다음 폭탄은 탄을 스칠수록 채워짐)
   const last=P.lives===1,bl=(bgT>>4)&1;
@@ -1803,7 +1806,7 @@ function render(){
    ========================================================= */
 function festEnd(reason){S.mode='result';S.endReason=reason;S.menuT=0;S.idle=0;S.lasers.length=0;AU.duck(false);BGM.set(reason==='clear'?'clear':'over');}
 const PLAYER=()=>!!(window.Hub&&Hub.player);      // 게임 센터가 이미 학번을 알고 있으면 묻지 않음
-function goName(){if(S.score<=0&&!PLAYER()){toTitle();return;}S.mode='name';if(PLAYER())Hub.setPad('form',{big:num(S.score)});S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=sidBlank();S.iniPos=SIDFREE[0];S.nameRaw='';if(nameEl)nameEl.value='';}
+function goName(){if(S.score<=0&&!PLAYER()){toTitle();return;}S.mode='name';if(PLAYER())Hub.setPad('form',{big:num(PT(S.score))});S.menuT=0;S.idle=0;S.nameBuf='';S.nameFocused=false;S.ini=sidBlank();S.iniPos=SIDFREE[0];S.nameRaw='';if(nameEl)nameEl.value='';}
 function submitName(name){
   if(S.mode!=='name')return;
   const n=onlyDigits(name!==undefined?name:(nameEl?nameEl.value:S.nameBuf));
@@ -1925,7 +1928,7 @@ function drawResult(){
   const a=Math.min(1,S.menuT/30);dim(0.78*a);ctx.globalAlpha=a;ctx.textAlign='center';ctx.textBaseline='middle';
   const R0={over:['격추!','#ff3b5c'],time:['시간 끝!','#ffb14a'],clear:['모든 보스 격파!','#ffb14a'],quit:['여기까지!','#a982ff']}[S.endReason]||['끝!','#3fd8ff'];
   glowText(R0[0],W/2,120,'900 60px '+KFONT,'#ffffff',R0[1],22);
-  ctx.font='900 64px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,220);
+  ctx.font='900 64px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(PT(S.score)),W/2,220);
   if(S.score>0){ctx.font='900 26px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,290);}
   ctx.font='700 19px '+KFONT;ctx.fillStyle='#bfd0f5';ctx.fillText((STG()+1)+'스테이지  ·  '+S.ship.name+'  ·  레벨 '+S.lv,W/2,340);
   if(S.menuT>40){if(isTouch){ctx.font='800 20px '+KFONT;ctx.fillStyle='#fff';ctx.fillText('터치해서 계속',W/2,H-60);}else legend([[PB('shot'),PLAYER()?'다음':S.score>0?'학번 남기기':'처음으로']],H-60);}
@@ -1934,7 +1937,7 @@ function drawResult(){
 function drawNameEntry(){if(PLAYER())return;
   dim(0.84);ctx.textAlign='center';ctx.textBaseline='middle';
   glowText('학번을 남겨주세요',W/2,80,'900 40px '+KFONT,'#ffffff','#3fd8ff',14);
-  ctx.font='900 34px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(S.score),W/2,142);
+  ctx.font='900 34px '+KFONT;ctx.fillStyle='#ffe27a';ctx.fillText(num(PT(S.score)),W/2,142);
   ctx.font='900 20px '+KFONT;ctx.fillStyle='#5dffa8';ctx.fillText(rankOf(S.score)+'위',W/2,180);
   if(!isTouch){const ini=S.ini||sidBlank(),N=ini.length;
     for(let i=0;i<N;i++){const x=W/2-(N*66-10)/2+i*66,on=i===(S.iniPos||0),c=INI_CH[ini[i]],fix=SID[i].length<2;if(!fix){ctx.beginPath();ctx.roundRect(x,254,56,68,12);ctx.fillStyle=on?'#ffd34a':'rgba(255,255,255,.1)';ctx.fill();}

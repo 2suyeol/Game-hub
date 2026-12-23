@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap">
 <script src="../../hub-sdk.js"></script>
-<script src="../../records.js"></script>
+<script src="../../records.js?v=10"></script>
 <script src="../../joy-guide.js"></script>
 <style>
 :root{
@@ -138,7 +138,7 @@ function startPC(){
   let scene = 'home';       // home | tutorial | ready | play | entry | result
   let game = null, last = performance.now();
   let shake = 0, flash = 0;
-  let lastScore = 0, lastLevel = 1, lastRank = 0, mine = null;      // mine: 방금 등록한 기록
+  let lastRaw = 0, lastScore = 0, lastLevel = 1, lastRank = 0, mine = null;      // mine: 방금 등록한 기록
   let endReason = 'time';                 // time | bomb | quit
   let paused = false, resumeT = 0, quitT = 0;
   const REASON = {time:'시간 종료', bomb:'폭탄을 잘라서 끝났습니다 (3단계부터)', quit:'중단했습니다'};
@@ -189,6 +189,10 @@ function startPC(){
   const LETHAL_LV  = 3;       // 이 단계부터 폭탄을 자르면 즉시 종료
   const HOLD       = 3.6;     // 규칙이 바뀔 때 시간을 멈추고 보여주는 안내 (초)
   const SLICE_VEL  = 420;     // 자르기로 인정되는 커서 속도
+
+  // 화면에 보이는 점수는 10,000점 만점으로 바꾼 것 (records.js의 SCALE). 아래 TH와 game.score는 바꾸기 전 점수
+  const P = n => Records.points('fruit', Math.round(n));
+  const num = n => n.toLocaleString();
 
   // 다음 단계까지 필요한 누적 점수
   const TH = [0, 300, 750, 1350, 2100, 3000, 4050, 5250];
@@ -323,7 +327,7 @@ function startPC(){
           this.combo = 0; shake = 20; flash = .5;
           blip(90, .35, 'sawtooth', .25);
           if (this.level >= LETHAL_LV){ this.dying = 1.9; this.bannerT = 0; }
-          else { this.score = Math.max(0, this.score - 10); this.float(f.x, f.y, '폭탄! -10점', '#FF6A50', 34, 1.4); }
+          else { const n = -this.gain(-10); this.float(f.x, f.y, '폭탄!' + (n ? ' -' + n + '점' : ''), '#FF6A50', 34, 1.4); }
         } else {
           this.combo++; this.comboT = 0.55;
           const mult = Math.min(this.combo, 6);
@@ -334,20 +338,18 @@ function startPC(){
             let d = Math.abs(norm(ang) - norm(f.line + f.rot));
             if (d > Math.PI/2) d = Math.PI - d;
             if (d < 0.42){
-              const gain = base*3 + 50;
-              this.score += gain;
-              this.float(f.x, f.y, '정확  +' + gain, '#FFD34A', 30, 1.3);
+              this.float(f.x, f.y, '정확  +' + this.gain(base*3 + 50), '#FFD34A', 30, 1.3);
               blip(980, .12, 'triangle', .22);
             } else {
-              this.score += base;
-              this.float(f.x, f.y, '+' + base + '  각도 빗나감', 'rgba(237,235,228,.75)', 18);
+              this.float(f.x, f.y, '+' + this.gain(base) + '  각도 빗나감', 'rgba(237,235,228,.75)', 18);
             }
           } else {
-            this.score += base;
-            this.float(f.x, f.y, '+' + base, mult>=4 ? '#E39B6A' : '#EDEBE4', 18 + mult*2);
+            this.float(f.x, f.y, '+' + this.gain(base), mult>=4 ? '#E39B6A' : '#EDEBE4', 18 + mult*2);
           }
         }
       },
+      // 점수를 더하고, 화면에 보이는 점수로 얼마나 늘었는지 돌려줌
+      gain(n){ const was = P(this.score); this.score = Math.max(0, this.score + n); return P(this.score) - was; },
       float(x, y, text, color, size, life){
         const l = life || 0.9;
         this.floats.push({x, y, text, color:color||'#EDEBE4', size:size||20, life:l, max:l, dead:false});
@@ -424,12 +426,12 @@ function startPC(){
     bombIcon(bx+30*u, by+bh/2+3*u, 14*u);
     if (lethal) txt('폭탄 자르면 끝!', bx+56*u, by+35*u, 26*u, '#fff', 800, 'left');
     else {
-      txt('폭탄 자르면 -10점', bx+56*u, by+30*u, 22*u, '#FFD9C2', 800, 'left');
+      txt('폭탄 자르면 감점', bx+56*u, by+30*u, 22*u, '#FFD9C2', 800, 'left');
       txt(LETHAL_LV+'단계부터는 바로 끝!', bx+56*u, by+56*u, 18*u, '#FF8F78', 700, 'left');
     }
     txt('점수', x, 34*u, 16*u, m, 600, 'right');
-    mono(String(Math.round(g.score)), x, 74*u, 42*u, c, 'right');
-    txt('다음 단계까지 ' + (needFor(g.level) - Math.round(g.score)) + '점', x, 100*u, 17*u, '#FFB98A', 600, 'right');
+    mono(num(P(g.score)), x, 74*u, 42*u, c, 'right');
+    txt('다음 단계까지 ' + num(P(needFor(g.level)) - P(g.score)) + '점', x, 100*u, 17*u, '#FFB98A', 600, 'right');
     txt('남은 시간', x, 140*u, 16*u, m, 600, 'right');
     mono(Math.ceil(g.time)+'초', x, 178*u, 40*u, g.time<10?'#FF6A50':c, 'right');
   }
@@ -611,7 +613,7 @@ function startPC(){
         const c = i===0 ? '#E39B6A' : 'rgba(237,235,228,.55)';
         mono(String(i+1), W/2-190, y, 16, c, 'right');
         txt(r.sid, W/2-160, y, 16, c, i===0?700:500, 'left');
-        mono(String(r.score), W/2+190, y, 16, c, 'right');
+        mono(num(r.score), W/2+190, y, 16, c, 'right');
       });
     }
     const pulse = 0.6 + Math.sin(performance.now()/420)*0.3;
@@ -628,7 +630,7 @@ function startPC(){
     const u=U(); txt('과일 자르기', W/2, H*0.30+58, 40*u, '#EDEBE4', 700);
     // 폭탄 규칙을 단계별로 나란히
     const bw=356*u, bh=128*u, gap=26*u, y=H*0.30+92*u;
-    [['1 · 2단계', '폭탄 자르면 -10점', 'rgba(255,255,255,.07)', 'rgba(255,185,138,.6)', '#FFD9C2'], ['3단계부터', '폭탄 자르면 바로 끝!', '#8E2415', '#FF8F78', '#fff']].forEach((b,i)=>{
+    [['1 · 2단계', '폭탄 자르면 감점', 'rgba(255,255,255,.07)', 'rgba(255,185,138,.6)', '#FFD9C2'], ['3단계부터', '폭탄 자르면 바로 끝!', '#8E2415', '#FF8F78', '#fff']].forEach((b,i)=>{
       const x = W/2 + (i ? gap/2 : -bw-gap/2);
       ctx.fillStyle=b[2]; roundRect(x,y,bw,bh,16*u); ctx.fill(); ctx.strokeStyle=b[3]; ctx.lineWidth=2*u; ctx.stroke();
       bombIcon(x+46*u, y+72*u, 22*u);
@@ -642,7 +644,7 @@ function startPC(){
   /* ---------- 이름 입력 · 결과 ---------- */
   function endGame(reason){
     endReason = reason || 'time';
-    lastScore = Math.max(0, Math.round(game.score));
+    lastRaw = Math.max(0, Math.round(game.score)); lastScore = P(lastRaw);
     lastLevel = game.level;
     entry = {sid:''};
     paused = false; resumeT = 0; quitT = 0;
@@ -652,7 +654,7 @@ function startPC(){
   function commitEntry(sid){
     const s = (sid||'').replace(/\D/g, '');
     if (Records.check(s)) return false;
-    mine = Records.add('fruit', { sid:s, score:lastScore, level:lastLevel, info:lastLevel + '단계' });
+    mine = Records.add('fruit', { sid:s, score:lastRaw, level:lastLevel, info:lastLevel + '단계' });
     lastRank = mine.rank;
     scene = 'result'; sendPad('result');
     blip(820, .14, 'triangle', .2);
@@ -667,7 +669,7 @@ function startPC(){
     ctx.fillStyle='rgba(15,21,18,.92)'; ctx.fillRect(0,0,W,H);
     txt(REASON[endReason], W/2, H*0.20, 16,
       endReason==='bomb' ? 'rgba(240,74,50,.9)' : 'rgba(237,235,228,.45)', 500);
-    mono(String(lastScore), W/2, H*0.20+96, 78, '#E39B6A');
+    mono(num(lastScore), W/2, H*0.20+96, 78, '#E39B6A');
     txt(lastLevel + '단계까지 도달', W/2, H*0.20+134, 18, 'rgba(237,235,228,.6)', 600);
 
     txt('학번을 입력하세요', W/2, H*0.58, 20, '#EDEBE4', 700);
@@ -691,8 +693,8 @@ function startPC(){
     ctx.fillStyle='rgba(15,21,18,.92)'; ctx.fillRect(0,0,W,H);
     txt(REASON[endReason], W/2, H*0.17, 16,
       endReason==='bomb' ? 'rgba(240,74,50,.9)' : 'rgba(237,235,228,.45)', 500);
-    mono(String(lastScore), W/2, H*0.17+92, 74, '#E39B6A');
-    txt(lastRank + '위   ·   ' + lastLevel + '단계' + (mine && !mine.up ? '   ·   내 최고 기록 ' + mine.best : ''), W/2, H*0.17+130, 20, '#EDEBE4', 600);
+    mono(num(lastScore), W/2, H*0.17+92, 74, '#E39B6A');
+    txt(lastRank + '위   ·   ' + lastLevel + '단계' + (mine && !mine.up ? '   ·   내 최고 기록 ' + num(mine.best) : ''), W/2, H*0.17+130, 20, '#EDEBE4', 600);
 
     const list = Records.ranks('fruit').slice(0, 5);
     txt('순위표', W/2, H*0.55, 13, 'rgba(237,235,228,.4)', 500);
@@ -702,7 +704,7 @@ function startPC(){
       const c = me ? '#E39B6A' : (i===0 ? 'rgba(237,235,228,.9)' : 'rgba(237,235,228,.5)');
       mono(String(i+1), W/2-190, y, 16, c, 'right');
       txt(r.sid, W/2-160, y, 16, c, me?700:500, 'left');
-      mono(String(r.score), W/2+190, y, 16, c, 'right');
+      mono(num(r.score), W/2+190, y, 16, c, 'right');
     });
     txt('A 한 판 더        B 처음으로', W/2, H-56, 17, 'rgba(237,235,228,.6)', 600);
   }
@@ -850,7 +852,7 @@ function startPC(){
     if (mode === 'entry'){
       Hub.setPad('form', {
         title: '기록을 남기시겠어요?',
-        big: String(extra.score),
+        big: num(extra.score) + '점',
         hint: (extra.reason ? extra.reason + '. ' : '') + extra.level + '단계까지 도달했습니다. 순위표에 남기려면 학번을 입력해주세요.',
         fields: [
           { id: 'sid', label: '학번', inputmode: 'numeric', maxlength: 10 }

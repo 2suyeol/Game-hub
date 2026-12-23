@@ -9,6 +9,7 @@ const aimSmoother=new PhoneInput.AimSmoother(),timing=PhoneInput.timing;
 let shown=null,target=null,stopped=false,manualPaused=false,lastFrame=0,active=false,autoFire=true;
 // 입력 상태
 let reference=null,sample=null,sampleAt=-1e9,pointerAt=-1e9,connected=true;
+const points=()=>Records.points("orbit",game.score);      // 10,000점 만점으로 바꾼 점수
 let firing=false,fireCount=0,controllerVersion=1,lastPhase="",recorded=true,begun=false;
 
 // 노트북 조작: 마우스(트랙패드)나 방향키로 조준. 조이콘을 크게 움직이면 조이콘으로 돌아감
@@ -113,7 +114,7 @@ function updatePad(force){
   const key=laptop+"|"+!!game.tut+"|"+game.phase+"|"+recorded+"|"+manualPaused;
   if(key===lastPhase&&!force)return;lastPhase=key;
   if(game.phase==="over"&&!recorded){
-    Hub.setPad("form",{title:game.reason==="time"?"방어 성공! 기록을 남기시겠어요?":"기록을 남기시겠어요?",big:game.score.toLocaleString("ko-KR"),
+    Hub.setPad("form",{title:game.reason==="time"?"방어 성공! 기록을 남기시겠어요?":"기록을 남기시겠어요?",big:points().toLocaleString("ko-KR")+"점",
       hint:`격추 ${game.kills}대, 명중률 ${game.shots?Math.round(game.hits/game.shots*100):0}%, 최고 연속 ${game.bestCombo}`,
       fields:[{id:"sid",label:"학번",inputmode:"numeric",maxlength:10}],submit:"기록 등록",skip:"등록 없이 넘어가기"});
   }else if(game.tut&&game.phase==="playing"){
@@ -128,7 +129,7 @@ function updatePad(force){
 }
 
 function gameUi(){
-  $("scoreValue").textContent=String(game.score).padStart(5,"0");
+  $("scoreValue").textContent=points().toLocaleString("ko-KR");
   $("timeValue").textContent=String(Math.ceil(game.time)).padStart(2,"0");
   tutorialUi();
   $("livesValue").textContent="●".repeat(game.lives)+"○".repeat(5-game.lives);
@@ -158,7 +159,7 @@ function gameUi(){
     $("gameEyebrow").textContent=game.reason==="time"?"60초 방어 완료":"방어막이 모두 사라졌어요";
     $("gameTitle").textContent=game.reason==="time"?"방어 성공!":"다시 도전!";
     $("gameHelp").textContent=!recorded?"학번을 적어 기록을 남겨주세요.":mine?`${mine.sid} 님은 ${mine.rank}위예요.${mine.up?"":` 내 최고 기록 ${mine.best.toLocaleString("ko-KR")}점`}`:laptop?"클릭이나 스페이스로 다시 출격합니다.":"A를 누르면 다시 출격합니다.";
-    $("finalScore").textContent=game.score.toLocaleString("ko-KR");$("finalKills").textContent=game.kills;
+    $("finalScore").textContent=points().toLocaleString("ko-KR");$("finalKills").textContent=game.kills;
     $("finalAccuracy").textContent=(game.shots?Math.round(game.hits/game.shots*100):0)+"%";$("finalCombo").textContent=game.bestCombo;
     $("startGame").textContent="다시 출격";
     $("gameTip").textContent=laptop?"":"A를 뗐다가 다시 누르면 재시작합니다.";

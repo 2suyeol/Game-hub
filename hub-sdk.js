@@ -34,7 +34,7 @@
  */
 (function(){
   const inHub = window.parent !== window;
-  const NEEDS = 9;            // 게임들이 필요로 하는 게임 센터 버전 (index.html의 v 숫자). 게임이 게임 센터의 새 기능을 쓰게 되면 함께 올림
+  const NEEDS = 10;           // 게임들이 필요로 하는 게임 센터 버전 (index.html의 v 숫자). 게임이 게임 센터의 새 기능을 쓰게 되면 함께 올림
   const listeners = {};
   const streams = [];
 
