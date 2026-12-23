@@ -176,6 +176,7 @@
       <button class="start" id="startBtn"><span class="key">A</span>시작</button>
       <div class="keys">
         <span class="open"><span class="key">▲ ▼</span>고르기</span><span class="open"><span class="key">◀ ▶</span>바꾸기</span>
+        <button id="joyHelp" tabindex="-1" hidden>조이콘 점검</button>
         <button class="lock" id="unlock" tabindex="-1">설정 바꾸기 (키보드 L)</button>
         <label class="add open"><input type="file" id="song" accept="audio/*" multiple>곡 추가</label>
         <button id="delSong" class="open" tabindex="-1" hidden>이 곡 지우기</button>
@@ -376,9 +377,9 @@ const swings={ L:newSwing(), R:newSwing() }, keyAnim={ L:null, R:null };
 
 // 조이콘이 연결돼 있는데 양손이 다 갖춰지지 않았으면 할 말, 아니면 ''
 function missing(){
-  if(!S.connected || (hands.L && hands.R)) return '';
+  if(!(S.connected || links.L || links.R) || (hands.L && hands.R)) return '';
   const h=hands.L?'R':'L', name=h==='L'?'왼손':'오른손';
-  return { wait:`${name} 조이콘을 연결하고 있어요. 잠시만 기다려 주세요.`, sleep:`${name} 조이콘의 버튼을 눌러 깨워 주세요.`,
+  return { fail:`${name} 조이콘을 열지 못했어요. 스팀처럼 조이콘을 쓰는 프로그램을 꺼 주세요.`, wait:`${name} 조이콘을 연결하고 있어요. 잠시만 기다려 주세요.`, sleep:`${name} 조이콘의 버튼을 눌러 깨워 주세요.`,
     stuck:`${name} 조이콘 옆면의 동기화 버튼을 눌러 껐다가, 아무 버튼이나 눌러 다시 켜 주세요.` }[links[h]] || `${name} 칸을 마우스로 눌러 조이콘을 연결해 주세요.`;
 }
 let consKey='';
@@ -390,8 +391,9 @@ function showCons(force){
   for(const h of ['L','R']){
     const el=$('con'+h), on=!!hands[h], ask=!on && Hub.inHub;
     el.classList.toggle('on',on); el.classList.toggle('ask',ask); el.disabled=!ask;
-    el.querySelector('small').textContent = on ? '연결됨' : { wait:'연결하는 중…', sleep:'버튼을 눌러 깨워 주세요', stuck:'껐다가 다시 켜 주세요' }[links[h]] || (ask ? '눌러서 연결하기' : '연결 안 됨');
+    el.querySelector('small').textContent = on ? '연결됨' : { wait:'연결하는 중…', fail:'열지 못했어요', sleep:'버튼을 눌러 깨워 주세요', stuck:'껐다가 다시 켜 주세요' }[links[h]] || (ask ? '눌러서 연결하기' : '연결 안 됨');
   }
+  $('joyHelp').hidden=!Hub.inHub || !!(hands.L && hands.R);
   const st=$('status'), miss=missing(); st.className = miss?'status warn':'status';
   st.textContent = miss || (S.connected ? '' : '조이콘 없이 해보기: 시작은 스페이스, 게임은 왼손 W A S D, 오른손 방향키');
 }
@@ -559,7 +561,7 @@ function buildNotes(times){
    ========================================================= */
 async function prepareGame(){ mine=null;
   const btn=$('startBtn'), st=$('status');
-  const miss=missing();
+  const miss=S.connected && missing();                  // 조이콘이 모두 잠들어 있으면 키보드로는 할 수 있게 둠
   if(miss){ st.className='status err'; st.textContent=miss; return; }
   S.kbd=!S.connected; Hub.centerHands();
   btn.disabled=true; st.className='status'; st.textContent='비트를 분석하는 중…';
@@ -990,6 +992,7 @@ $('rows').addEventListener('click', e => {
   b ? changeRow(+b.dataset.d) : drawRows();
 });
 $('unlock').addEventListener('click', toggleLock);
+$('joyHelp').addEventListener('click', () => { $('joyHelp').blur(); Hub.check(); });
 $('pinBox').addEventListener('submit', e => e.preventDefault());
 $('pin').addEventListener('input', () => {
   const v=$('pin').value=$('pin').value.replace(/\D/g,''), say=$('pinBox').lastElementChild;

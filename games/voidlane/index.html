@@ -2167,9 +2167,10 @@ function rightJoy(g){
   const a=g.axes,b=g.buttons;return{id:'Joy-Con (R)',mapping:'standard',axes:[-(a[3]||0),a[2]||0],buttons:[1,3,0,2,20,21,-1,7,5,9,11].map(i=>b[i])};
 }
 function readPads(){
-  let l=[];try{l=navigator.getGamepads?Array.from(navigator.getGamepads()):[];}catch(e){}
+  const h=pad.hub,hub=h&&performance.now()-h.at<400;let l=[];
+  if(!hub)try{l=navigator.getGamepads?Array.from(navigator.getGamepads()):[];}catch(e){}      // 게임패드로 읽으면 크롬이 조이콘의 움직임 센서를 끔
   l=l.filter(g=>g&&g.connected!==false).map(rightJoy).filter(Boolean);
-  const h=pad.hub;if(h&&performance.now()-h.at<400){l=l.filter(g=>padType(g.id)!=='joyR');l.push({id:h.id,mapping:'standard',axes:h.axes,buttons:h.buttons.map(p=>({pressed:p}))});}
+  if(hub){l.push({id:h.id,mapping:'standard',axes:h.axes,buttons:h.buttons.map(p=>({pressed:p}))});}
   return l;
 }
 function pollPads(){

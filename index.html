@@ -105,6 +105,7 @@ footer{display:flex;justify-content:center;gap:calc(4.5*var(--u));padding:0 0 ca
 #join .warn{color:#ff8a87}
 .hidBtn{font-family:var(--display);font-size:calc(3*var(--u));color:var(--black);background:var(--lantern);border:0;border-radius:99px;padding:calc(1.4*var(--u)) calc(4*var(--u)) calc(1.2*var(--u));cursor:pointer}
 .hidBtn.alt{display:block;margin:calc(2.2*var(--u)) auto 0;font-size:calc(2.3*var(--u));color:var(--paper);background:rgba(255,255,255,.13)}
+.lnk{font:inherit;color:var(--muted);background:none;border:0;text-decoration:underline;text-underline-offset:.25em;cursor:pointer}
 .hidBtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*var(--u)) calc(.65*var(--u))}
 #home.waiting main,#home.waiting footer{display:none}
@@ -168,11 +169,13 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<script src="config.js"></script>
-<script src="joycon.js"></script>
-<script src="pad-form.js"></script>
-<script src="records.js"></script>
-<script src="record-room.js"></script>
+<!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
+<script src="config.js?v=5"></script>
+<script src="joycon.js?v=5"></script>
+<script src="joy-check.js?v=5"></script>
+<script src="pad-form.js?v=5"></script>
+<script src="records.js?v=5"></script>
+<script src="record-room.js?v=5"></script>
 </head>
 <body>
 
@@ -204,6 +207,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
     </ol>
     <button class="hidBtn" id="hidJoin" type="button">조이콘 모션 연결</button>
     <p>스틱으로만 할 때는 조이콘의 아무 버튼이나 누르세요.</p>
+    <p><button class="lnk" id="joyHelp" type="button">조이콘 점검 (J)</button></p>
     <button class="hidBtn alt" id="noJoy" type="button">조이콘 없이 노트북으로 하기 (Enter)</button>
   </aside>
 </div>
@@ -389,28 +393,28 @@ function tellPicked(){
   for (const h of picked){
     if (joy.links[h] === 'on') toast(`${SIDE[h]} 조이콘이 연결됐습니다`);
     else if (joy.links[h] === 'stuck') toast(`${SIDE[h]} 조이콘의 움직임 신호가 안 옵니다. 옆면의 동기화 버튼을 눌러 껐다가 다시 켜주세요`, 6000);
+    else if (joy.links[h] === 'fail') toast(`${SIDE[h]} 조이콘을 열지 못했습니다. 스팀처럼 조이콘을 쓰는 프로그램을 꺼주세요`, 6000);
+    else if (joy.links[h] === 'sleep') toast(`${SIDE[h]} 조이콘의 아무 버튼이나 눌러 깨워주세요`, 6000);
     else continue;
     picked.delete(h);
   }
 }
 /* side: 고를 쪽. 안 적으면 아직 연결하지 않은 쪽 */
-async function connectMotion(side){
-  if (!JoyCon.canMotion){ toast('모션 조준은 크롬이나 엣지에서만 됩니다'); return; }
-  const rest = JoyCon.has('L') !== JoyCon.has('R') ? (JoyCon.has('L') ? 'R' : 'L') : '';
+async function connectMotion(side, all){
+  if (!JoyCon.canMotion){ toast('이 브라우저에서는 조이콘을 연결할 수 없습니다. 크롬이나 엣지로 열어주세요', 6000); return; }
+  const want = side || (JoyCon.has('L') !== JoyCon.has('R') ? (JoyCon.has('L') ? 'R' : 'L') : '');
   try{
-    const got = await JoyCon.request(side || rest);
-    if (!got){ toast(`목록에 ${side || rest ? SIDE[side || rest] + ' ' : ''}조이콘이 없으면 노트북 블루투스부터 연결하세요`, 5000); return; }
-    picked.add(got);
-    const other = got === 'L' ? 'R' : 'L';
-    if (!current || current.input !== 'pair' || JoyCon.has(other)) return;
-    // 두 개를 쓰는 게임이면 나머지도 이어서 고르게 함. 누른 지 오래되면 브라우저가 막으므로 그때는 직접 누르게 둠
-    try{ if (await JoyCon.request(other)) picked.add(other); }
-    catch(e){ if (e.name !== 'SecurityError') throw e; }
-  }catch(e){ toast('조이콘을 열지 못했습니다. 블루투스 연결을 확인하고 다시 눌러주세요', 4000); }
-  finally{ if (current) frame.focus(); }
+    const got = await JoyCon.request(want, all); JoyCheck.note = got && got.length > 1 ? got : '';
+    if (got === 'L' || got === 'R') picked.add(got);
+    else toast(got === 'blocked' ? '브라우저가 조이콘 고르는 창을 막았습니다. 주소창 왼쪽의 사이트 설정에서 HID 기기를 허용해 주세요'
+      : got === 'other' ? '조이콘이 아닌 기기입니다. Joy-Con (L)이나 Joy-Con (R)을 골라주세요'
+      : `목록에 ${want ? SIDE[want] + ' ' : ''}조이콘이 없으면 노트북 블루투스부터 연결하세요`, 6000);
+  }catch(e){ JoyCheck.note = `${e.name}: ${e.message}`; toast('조이콘 고르는 창을 열지 못했습니다. 다시 눌러주세요', 4000); }
+  finally{ if (current && !JoyCheck.isOpen) frame.focus(); }
 }
+JoyCheck.pick = connectMotion;
 function enterWithoutJoycon(){ bypass = true; setStatus(); }
-$('#noJoy').onclick = enterWithoutJoycon;
+$('#noJoy').onclick = enterWithoutJoycon; $('#joyHelp').onclick = () => JoyCheck.open();
 $('#hidTop').onclick = $('#hidJoin').onclick = () => connectMotion();
 
 /* 매 프레임 조이콘을 읽어 눌림·뗌으로 바꿈 */
@@ -492,7 +496,7 @@ function onOrientation(o){
 }
 
 function onButton(k, down){
-  if (RecordRoom.isOpen) return;
+  if (RecordRoom.isOpen || JoyCheck.isOpen) return;
   if (k === 'HOME'){ homeHeld = down; if (down) homeDownAt = performance.now(); return; }
   if (down && current && !PadForm.isOpen) $('#hint').classList.remove('show');            // 시작하면 안내가 게임 화면을 가리지 않게
   if (k === 'CAL'){
@@ -605,6 +609,7 @@ window.addEventListener('message', e => {
     case 'exit': exitGame(); break;
     case 'activity': lastActivity = performance.now(); break;
     case 'connect': connectMotion(d.side === 'L' || d.side === 'R' ? d.side : ''); break;
+    case 'check': JoyCheck.open(); break;
     case 'center': JoyCon.centerHands(); break;
     case 'pad': { const o = Object.assign({}, d); delete o.hub; delete o.type; padOverride = o; applyPad(); break; }
     case 'score': Records.add(current.id, d.data); break;
@@ -689,6 +694,7 @@ requestAnimationFrame(loop);
 addEventListener('keydown', e => {
   if (current){ if (e.key === 'Escape') exitGame('홈으로 돌아왔습니다'); return; }
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); RecordRoom.open(games, sel, C.title); return; }
+  if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); JoyCheck.open(); return; }
   if ($('#home').classList.contains('waiting')){
     if (e.key === 'Enter'){ e.preventDefault(); enterWithoutJoycon(); }
     return;

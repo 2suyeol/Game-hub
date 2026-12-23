@@ -17,10 +17,11 @@
  *   side: 오른쪽 조이콘을 가로로 눕혀 쥐는 게임용 { buttons, axes }. 번호는 크롬이 한 쪽 조이콘에 매기는 것과 같음 (모션 연결일 때만)
  *
  *   hands: { L, R }  양손에 하나씩 쥐는 게임용. 모션이 연결된 조이콘마다 { a, b, va, vb }, 없으면 null
- *     age는 마지막 움직임 값이 온 지 지난 시간 (ms)
- *   links: { L, R }  '' 연결 안 됨, 'wait' 움직임 신호를 켜는 중, 'sleep' 아무 신호가 없음(잠듦),
- *                    'stuck' 버튼은 되는데 움직임 신호가 끝내 안 켜짐, 'on' 움직임까지 들어옴
  *     a 왼쪽 +, b 위쪽 + (도).  va, vb는 끝이 그 방향으로 움직이는 빠르기 (도/초).  JoyCon.centerHands()로 지금 방향을 정면으로 맞춤
+ *     age는 마지막 움직임 값이 온 지 지난 시간 (ms)
+ *   links: { L, R }  '' 고르지 않음, 'wait' 켜는 중, 'fail' 열지 못함, 'sleep' 아무 신호가 없음,
+ *                    'stuck' 버튼은 되는데 움직임 신호가 끝내 안 켜짐, 'on' 움직임까지 들어옴
+ *   JoyCon.report()  조이콘마다 어디까지 됐는지 (joy-check.js가 씀)
  */
 (function(){
   const NINTENDO = 0x057e, LEFT = 0x2006, RIGHT = 0x2007;
@@ -33,47 +34,56 @@
   let solo = false;                       // 오른쪽 조이콘만 쓰는 중
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-  /* ---------- WebHID ---------- */
-  let packet = 0;
-  function command(dev, sub, arg){
-    // 앞 8바이트는 진동 없음을 뜻하는 기본값
-    const data = new Uint8Array([packet++ & 15, 0, 1, 64, 64, 0, 1, 64, 64, sub, arg]);
-    return dev.sendReport(1, data);
-  }
+  /* ---------- WebHID ----------
+     고르기 → 열기 → 전체 보고(0x03) → 움직임 센서(0x40). 매 프레임 tend가 모자란 것 하나를 골라 채움.
+     조이콘은 명령마다 답(0x21)을 보내므로 답이 온 뒤에 다음 명령을 보냄.
+     크롬도 같은 조이콘을 게임패드로 읽으려고 따로 명령을 보내는데, 그때 움직임 센서를 끔 → 꺼진 것이 보이면 바로 다시 켬 */
+  const hid = navigator.hid;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  async function setup(dev){
-    for (const [sub, arg] of [[0x40, 1], [0x03, 0x30], [0x30, 1]]){   // 자이로 켜기, 60Hz 전체 보고, 1번 불
-      await command(dev, sub, arg); await wait(60);
+  let packet = 0, listed = !hid;                                     // listed: 허용해 둔 조이콘이 있는지 확인했는지
+  // 호환 조이콘은 번호가 다르기도 해서 이름도 봄. 조이콘이 아니면 ''
+  const sideOf = dev => dev.productId === LEFT ? 'L' : dev.productId === RIGHT ? 'R' : ((dev.productName || '').match(/joy-?con.*\b([lr])\b/i) || ['', ''])[1].toUpperCase();
+  function add(dev, as){                                             // as: 어느 쪽인지 알 수 없는 기기를 이쪽으로 씀
+    const side = sideOf(dev) || as, now = performance.now(); if (side !== 'L' && side !== 'R') return '';
+    let st = pads.get(dev);
+    if (!st){
+      pads.set(dev, st = { left: side === 'L', at: -1e9, any: -1e9, imuAt: -1e9, zeroAt: -1e9, keys: new Set(), sx: 0, sy: 0, full: 0, len: 0,
+                           up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null });
+      dev.addEventListener('inputreport', e => { if (pads.get(dev) === st) onInput(st, e.reportId, e.data); });
     }
+    return Object.assign(st, { since: now, next: 0, tries: 0, err: '' }), side;
   }
-  const heard = new WeakSet();
-  async function open(dev){
-    if (dev.vendorId !== NINTENDO || (dev.productId !== LEFT && dev.productId !== RIGHT)) return;
-    if (!dev.opened) await dev.open();
-    if (pads.has(dev)) return;                                       // 신호가 없으면 poll이 이미 다시 켜고 있음
-    pads.set(dev, { left: dev.productId === LEFT, at: -1e9, imuAt: -1e9, setupAt: 0, since: performance.now(), tries: 0, keys: new Set(), sx: 0, sy: 0,
-                    up: null, bias: [0, 0, 0], win: [], q: null, va: 0, vb: 0, n: 0, hand: null });
-    if (!heard.has(dev)){
-      heard.add(dev);
-      dev.addEventListener('inputreport', e => { const st = pads.get(dev); if (st && e.reportId === 0x30) onReport(st, e.data); });
+  function onInput(st, id, d){
+    const now = performance.now();
+    if (now - st.any > 1000){ st.next = st.tries = 0; if (st.asked) st.answer(false); }           // 조용하던 조이콘이 깨어남 → 기다리지 않고 바로 켬
+    st.any = now;
+    if (id === 0x30){
+      st.full++; onReport(st, d);
+      if (st.asked === 0x03 || st.asked === 0x40 && st.imuAt === st.at) st.answer(true);     // 답을 놓쳤어도 결과가 보이면 된 것
     }
-    wake(dev, pads.get(dev));
+    else if (id === 0x21 && d.byteLength > 13 && st.asked === d.getUint8(13)) st.answer(true);
   }
-  // 켜는 명령은 블루투스에서 사라지기도 하고, 브라우저가 자이로를 도로 끄기도 하므로 값이 들어올 때까지 poll에서 다시 부름
-  async function wake(dev, st){
-    st.setupAt = performance.now(); st.tries++;
+  async function ask(dev, st, sub, arg){                             // 답이 오면 true. 처음에는 짧게, 되풀이할수록 오래 기다림
+    const answer = new Promise(r => { st.asked = sub; st.answer = r; });
+    // 앞 8바이트는 진동 없음을 뜻하는 기본값
+    const sent = dev.sendReport(1, new Uint8Array([packet++ & 15, 0, 1, 64, 64, 0, 1, 64, 64, sub, arg]));
+    const ok = await Promise.race([sent.then(() => answer), wait([500, 800][st.last === sub ? st.tries : 0] || 1500)]);
+    st.asked = 0; return !!ok;
+  }
+  function tend(dev, st, now){
+    if (st.busy || now < st.next) return;
+    const todo = !dev.opened ? 'open' : now - st.at > 700 ? 0x03 : st.zeroAt > st.imuAt ? 0x40 : st.lit ? 0 : 0x30;
+    if (todo) serve(dev, st, todo);
+  }
+  async function serve(dev, st, todo){
+    let ok = false; st.busy = true;
     try{
-      if (st.tries % 4 === 0 && dev.opened) await dev.close();       // 여러 번 켜도 안 되면 닫았다가 다시 엶
-      if (!dev.opened) await dev.open();
-      await setup(dev);
-    }catch(e){}
-  }
-  // 허용해 둔 조이콘은 저절로 엶. 막 연결된 직후에는 열기에 실패하기도 해서 몇 번 더 해봄
-  async function autoOpen(dev){
-    for (let i = 0; i < 6; i++){
-      try{ await open(dev); return; }catch(e){ console.warn('[JoyCon]', e); }
-      await wait(500 * (i + 1));
-    }
+      if (todo === 'open'){ await Promise.race([dev.open(), wait(6000)]); st.lit = false; ok = true; }
+      else { ok = await ask(dev, st, todo, todo === 0x03 ? 0x30 : 1); if (todo === 0x30) st.lit = true; }   // 0x30: 1번 불
+      st.err = '';
+    }catch(e){ st.err = `${e.name}: ${e.message}`; }
+    st.tries = todo === st.last ? st.tries + 1 : 1; st.last = todo;  // 같은 일을 되풀이할수록 천천히
+    st.next = performance.now() + Math.min(2000, (ok ? 150 : st.tries > 3 ? 300 : 50) * st.tries); st.busy = false;
   }
 
   function readButtons(st, d){
@@ -158,8 +168,8 @@
       const acc = [v(0), s * v(1), s * v(2)].map(n => n / 4096);
       const w = removeBias(st, [v(3), s * v(4), s * v(5)].map(n => n * .06103 * opt.gyroScale));
       const len = Math.hypot(...acc);
-      if (len < .1) continue;                                      // 자이로가 꺼져 있으면 0만 옴
-      st.imuAt = st.at; st.tries = 0;
+      if (len < .1){ st.zeroAt = st.at; continue; }                                      // 자이로가 꺼져 있으면 0만 옴
+      st.imuAt = st.at; st.len = len; st.tries = 0;
       trackHand(st, w, acc, len, dt);
       if (!st.up){ if (len < .5) continue; st.up = acc.map(n => n / len); }
       // 위쪽 방향을 자이로로 돌리고, 가만히 있을 때만 중력으로 조금씩 바로잡음
@@ -181,10 +191,9 @@
     readButtons(st, d); readMotion(st, d);
   }
 
-  const hid = navigator.hid;
   if (hid){
-    hid.getDevices().then(l => l.forEach(autoOpen)).catch(() => {});
-    hid.addEventListener('connect', e => autoOpen(e.device));
+    hid.getDevices().then(l => { l.forEach(d => add(d)); listed = true; }, () => { listed = true; });
+    hid.addEventListener('connect', e => add(e.device));
     hid.addEventListener('disconnect', e => pads.delete(e.device));
   }
 
@@ -218,11 +227,11 @@
     const stick = (x, y) => { if (Math.hypot(x, y) > Math.hypot(sx, sy)){ sx = x; sy = y; } };
     for (const [dev, st] of pads){
       const side = st.left ? 'L' : 'R', moving = now - st.imuAt < STALE_MS;
-      if (moving) st.since = now;
-      else if (now - st.setupAt > (st.tries < 4 ? 700 : STALE_MS)) wake(dev, st);           // 움직임 값이 안 오면 다시 켬
-      const h = moving && readHand(st), lost = now - st.since;                             // lost: 움직임 값 없이 지난 시간
-      if (h){ h.age = now - st.imuAt; hands[side] = h; links[side] = 'on'; }
-      else if (links[side] !== 'on') links[side] = now - st.at > STALE_MS && lost > 2500 ? 'sleep' : lost > 7000 ? 'stuck' : 'wait';
+      tend(dev, st, now); if (moving) st.since = now;
+      const h = moving && readHand(st), lost = now - st.since;       // lost: 움직임 값 없이 지난 시간
+      if (h){ h.age = now - st.imuAt; hands[side] = h; }
+      st.link = h ? 'on' : !dev.opened ? (st.tries > 2 ? 'fail' : 'wait') : now - st.any > STALE_MS && lost > 4000 ? 'sleep' : lost > 10000 ? 'stuck' : 'wait';
+      if (links[side] !== 'on') links[side] = st.link;
       if (now - st.at < STALE_MS){
         motion = connected = true;
         if (solo && st.left){ leftHome = st.keys.has('HOME'); continue; }
@@ -230,8 +239,9 @@
         st.keys.forEach(k => keys.add(k)); stick(st.sx, st.sy); if (st.keys.size) left = st.left;
       }
     }
+    // 게임패드로도 읽으면 크롬이 조이콘의 움직임 센서를 끄므로, 오른쪽을 모션으로 읽고 있으면 묻지 않음
     let list = [];
-    try{ list = [...navigator.getGamepads()]; }catch(e){}
+    if (listed && links.R !== 'on' && links.R !== 'wait') try{ list = [...navigator.getGamepads()]; }catch(e){}
     for (const g of list){
       if (!g || !g.connected) continue;
       const isL = /joy-con \(l\)|2006/i.test(g.id), isR = /joy-con \(r\)|2007/i.test(g.id);
@@ -253,7 +263,7 @@
   }
 
   window.JoyCon = {
-    poll,
+    poll, version: 5,                       // version: 점검 화면에 나옴. 브라우저가 옛 파일을 쓰고 있는지 볼 때 씀
     canMotion: !!hid,
     solo(on){                              // 게임을 켜고 끌 때 부름
       solo = on; if (!on) return;
@@ -263,12 +273,18 @@
     recenter(){ yaw = 0; pitch = 0; },
     centerHands(){ for (const st of pads.values()) if (st.q) st.q = spin(st.q, -heading(st.q)); },
     has: side => [...pads.values()].some(s => s.left === (side === 'L')),
-    // 사용자가 클릭했을 때만 부를 수 있음 (브라우저 규칙). side를 'L'이나 'R'로 주면 그쪽만 목록에 나옴
-    async request(side){
-      const ids = side ? [side === 'L' ? LEFT : RIGHT] : [LEFT, RIGHT];
-      const got = await hid.requestDevice({ filters: ids.map(productId => ({ vendorId: NINTENDO, productId })) });
-      for (const d of got) await open(d).catch(() => wait(600).then(() => open(d)));
-      return got.length ? (got[0].productId === LEFT ? 'L' : 'R') : '';      // 고른 조이콘이 어느 쪽인지
-    }
+    /* 조이콘 고르는 창. 사용자가 클릭했을 때만 부를 수 있고, 한 번 클릭에 하나만 고를 수 있음 (브라우저 규칙)
+       side를 'L'이나 'R'로 주면 반대쪽 조이콘은 목록에서 뺌. 호환 조이콘도 나오도록 번호로 좁히지는 않음. all이면 모든 기기
+       고른 쪽 'L'·'R', 안 골랐으면 '', 조이콘이 아니면 'other', 창이 뜨지도 않았으면 'blocked' */
+    async request(side, all){
+      const t = performance.now(), but = { exclusionFilters: [{ vendorId: NINTENDO, productId: side === 'L' ? RIGHT : LEFT }] };
+      const got = await hid.requestDevice(all ? { filters: [] } : Object.assign({ filters: [{ vendorId: NINTENDO }] }, side && but));
+      if (!got.length) return performance.now() - t < 200 ? 'blocked' : '';
+      return got.map(d => add(d, all && side)).find(Boolean) || 'other';
+    },
+    // 허용한 것을 모두 지우고 처음 상태로
+    async forget(){ for (const d of await hid.getDevices()){ pads.delete(d); try{ await d.forget(); }catch(e){} } },
+    report: () => [...pads].map(([dev, st]) => ({ side: st.left ? 'L' : 'R', name: dev.productName, id: dev.vendorId.toString(16).padStart(4, '0') + ':' + dev.productId.toString(16).padStart(4, '0'),
+      opened: dev.opened, link: st.link, full: st.full, len: st.imuAt > 0 && performance.now() - st.imuAt < STALE_MS ? st.len : 0, heard: performance.now() - st.any < STALE_MS, keys: [...st.keys], err: st.err }))
   };
 })();
