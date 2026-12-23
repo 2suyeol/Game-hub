@@ -181,7 +181,7 @@
   }
   function setPin(){
     const put = v => { try{ v ? localStorage.setItem(PIN, v) : localStorage.removeItem(PIN); }catch(e){} undo = hot = null; draw(); front(); };
-    modal({ title: pin() ? '비밀번호 바꾸기' : '비밀번호 정하기', note: '정하면 R을 눌렀을 때 비밀번호를 물어봅니다. 잊지 않게 적어 두세요.', main: '정하기',
+    modal({ title: pin() ? '비밀번호 바꾸기' : '비밀번호 정하기', note: '정하면 R을 눌렀을 때와 비트 슬래셔 설정을 열 때 비밀번호를 물어봅니다. 잊지 않게 적어 두세요.', main: '정하기',
       actions: pin() ? [btn('', '비밀번호 없애기', () => put(''))] : [],
       fields: [{ label: '새 비밀번호 (숫자 4자리)', max: 4, hide: true }, { label: '한 번 더', max: 4, hide: true }],
       submit([a, b], bad){ if (a.length < 4) return bad('숫자 4자리를 넣어 주세요', 0); if (a !== b) return bad('두 번이 서로 다릅니다', 1); put(a); } });

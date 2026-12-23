@@ -68,7 +68,12 @@
   .key{ display:inline-block; min-width:26px; padding:3px 8px; margin-right:7px; border-radius:99px; background:var(--gold); color:var(--ink); font-size:13px; font-weight:800; line-height:1.4; text-align:center; letter-spacing:0; }
   .keys .add, .keys button{ background:none; border:0; color:var(--dim); font:inherit; font-size:14px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .keys .add{ margin-left:auto; } .keys .add:hover, .keys button:hover{ color:var(--text); }
-  .keys input{ display:none; }
+  .keys .add input{ display:none; }
+  /* 잠겨 있을 때: 손님에게는 지금 설정만 보임 */
+  .locked .opt{ grid-template-columns:auto 1fr; cursor:default; } .locked .opt b{ text-align:right; padding:0 14px 0 24px; }
+  .locked .open, .keys .lock{ display:none; } .locked .keys .lock{ display:block; margin-left:auto; }
+  #pinBox{ display:flex; align-items:center; gap:12px; margin-top:14px; font-size:15px; } #pinBox[hidden]{ display:none; }
+  #pin{ width:110px; padding:8px 12px; text-align:center; letter-spacing:.3em; -webkit-text-security:disc; } #pinBox span{ color:var(--gold); font-size:14px; }
 
   .start{
     margin-top:14px; width:100%; padding:14px; border:0; cursor:pointer;
@@ -168,13 +173,15 @@
       </div>
 
       <div id="rows"></div>
-      <div id="rowHint"></div>
+      <div id="rowHint" class="open"></div>
       <button class="start" id="startBtn"><span class="key">A</span>시작</button>
       <div class="keys">
-        <span><span class="key">▲ ▼</span>고르기</span><span><span class="key">◀ ▶</span>바꾸기</span>
-        <label class="add"><input type="file" id="song" accept="audio/*" multiple>곡 추가</label>
-        <button id="delSong" tabindex="-1" hidden>이 곡 지우기</button>
+        <span class="open"><span class="key">▲ ▼</span>고르기</span><span class="open"><span class="key">◀ ▶</span>바꾸기</span>
+        <button class="lock" id="unlock" tabindex="-1">설정 바꾸기 (키보드 L)</button>
+        <label class="add open"><input type="file" id="song" accept="audio/*" multiple>곡 추가</label>
+        <button id="delSong" class="open" tabindex="-1" hidden>이 곡 지우기</button>
       </div>
+      <form id="pinBox" hidden><label for="pin">관리자 비밀번호</label><input type="text" id="pin" inputmode="numeric" maxlength="4" autocomplete="off"><span></span></form>
       <div class="status" id="status"></div>
     </section>
 
@@ -234,6 +241,7 @@ const S = {
   songId:'demo', songs:[], bufCache:new Map(),
   notes:[], score:0, combo:0, maxCombo:0, perfect:0, good:0, miss:0,
   audio:null, actx:null, source:null, startedAt:0,
+  locked:true,                                              // 손님이 설정을 못 바꾸게. 키보드 L로 열고, 게임을 시작하면 다시 잠김
   segStart:0, segDur:45, demoSeg:{ segStart:0, segDur:45 }, offset:0, sens:220, rad:0.09,      // sens: 이보다 빠르면(도/초) 휘두른 것으로 봄
   diff:null,
   fx:[], shards:[], pulse:0,
@@ -318,16 +326,26 @@ function nextValue(r,d){                                // 옆 값. 더 없으�
   return L.length>1 ? L[(L.indexOf(v)+d+L.length)%L.length] : undefined;
 }
 function drawRows(){
-  $('rows').innerHTML=ROWS.map((r,i)=>{
+  $('rows').parentElement.classList.toggle('locked',S.locked);
+  $('rows').innerHTML=S.locked ? ROWS.slice(0,3).map(r=>`<div class="opt"><span>${r.name}</span><b>${esc(r.text(r.get()))}</b></div>`).join('') : ROWS.map((r,i)=>{
     const v=r.get(), arrow=(d,c)=>`<button tabindex="-1" data-d="${d}" class="${nextValue(r,d)===undefined?'off':''}" aria-label="${r.name} ${d<0?'이전':'다음'}">${c}</button>`;
     return `<div class="opt${i===rowAt?' now':''}" data-i="${i}"><span>${r.name}</span>${arrow(-1,'◀')}<b>${esc(r.text(v))}</b>${arrow(1,'▶')}</div>`;
   }).join('');
   const r=ROWS[rowAt]; $('rowHint').textContent=r.hint ? r.hint(r.get()) : '';
   $('delSong').hidden=!currentSong();
 }
-function moveRow(d){ if($('startBtn').disabled) return; rowAt=(rowAt+d+ROWS.length)%ROWS.length; drawRows(); }
+function setLock(on){ S.locked=on; rowAt=0; $('pinBox').hidden=true; $('pin').value=''; drawRows(); }
+// 관리자 화면에서 정한 비밀번호가 있으면 여기서도 물어봄
+const adminPin=()=>{ try{ return localStorage.getItem('hub-admin-pin')||''; }catch(e){ return ''; } };
+function toggleLock(){
+  if(S.screen!=='menu' || $('startBtn').disabled) return;
+  if(!S.locked || !adminPin()){ setLock(!S.locked); return; }
+  const box=$('pinBox'); box.hidden=!box.hidden; box.lastElementChild.textContent=''; $('pin').value='';
+  if(!box.hidden) $('pin').focus();
+}
+function moveRow(d){ if(S.locked || $('startBtn').disabled) return; rowAt=(rowAt+d+ROWS.length)%ROWS.length; drawRows(); }
 function changeRow(d){
-  if($('startBtn').disabled) return;                   // 시작을 누른 뒤에는 바꾸지 않음
+  if(S.locked || $('startBtn').disabled) return;       // 시작을 누른 뒤에도 바꾸지 않음
   const r=ROWS[rowAt], v=nextValue(r,d); if(v===undefined) return;
   r.set(v); saveSetup(); drawRows();
 }
@@ -569,7 +587,7 @@ async function prepareGame(){ mine=null;
 
   $('menu').classList.add('hidden');
   S.ready = { countStart:0, lastBeep:-1 };
-  S.screen = 'ready';
+  S.screen = 'ready'; setLock(true);
   btn.disabled = false;
 }
 
@@ -941,9 +959,16 @@ function renderRank(){
 $('conBtn').addEventListener('click', () => Hub.connect());
 
 $('rows').addEventListener('click', e => {
-  const row=e.target.closest('.opt'); if(!row) return;
+  const row=e.target.closest('.opt'); if(!row || S.locked) return;
   rowAt=+row.dataset.i; const b=e.target.closest('button');
   b ? changeRow(+b.dataset.d) : drawRows();
+});
+$('unlock').addEventListener('click', toggleLock);
+$('pinBox').addEventListener('submit', e => e.preventDefault());
+$('pin').addEventListener('input', () => {
+  const v=$('pin').value=$('pin').value.replace(/\D/g,''), say=$('pinBox').lastElementChild;
+  if(v.length<4){ if(v) say.textContent=''; return; }
+  if(v===adminPin()) setLock(false); else { $('pin').value=''; say.textContent='비밀번호가 맞지 않습니다'; }
 });
 $('delSong').addEventListener('click', async () => {
   const s=currentSong(); if(!s || !confirm(`'${s.name}' 곡을 지웁니다.`)) return;
@@ -986,6 +1011,8 @@ $('againBtn').addEventListener('click', backToMenu);
 const KEYSWING={ KeyW:['L','up'], KeyA:['L','left'], KeyS:['L','down'], KeyD:['L','right'], ArrowUp:['R','up'], ArrowLeft:['R','left'], ArrowDown:['R','down'], ArrowRight:['R','right'] };
 document.addEventListener('keydown', e => {
   Hub.activity();
+  if(e.target===$('pin')){ if(e.key==='Escape') toggleLock(); return; }
+  if(e.code==='KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){ toggleLock(); return; }
   const k=KEYSWING[e.code];
   if(k && ['ready','tut','play'].includes(S.screen)){ e.preventDefault(); if(!e.repeat) keySwing(k[0],k[1]); return; }
   if(S.screen==='menu' && Hub.inHub && /^Arrow/.test(e.code)){ e.preventDefault(); ({ ArrowUp:()=>moveRow(-1), ArrowDown:()=>moveRow(1), ArrowLeft:()=>changeRow(-1), ArrowRight:()=>changeRow(1) })[e.code](); return; }
@@ -1003,7 +1030,7 @@ document.addEventListener('keydown', e => {
 /* =========================================================
    게임 센터 연결 — 두 조이콘의 움직임(hands), 스틱으로 설정, A 시작, 결과 입력
    ========================================================= */
-Hub.usesEscape = () => ['play','ready','tut'].includes(S.screen);
+Hub.usesEscape = () => ['play','ready','tut'].includes(S.screen) || !$('pinBox').hidden;
 function saveResult(sid){
   if(Records.check(sid)){ $('playerName').focus(); return; }
   mine=Records.add('rhythm',{ sid, score:S.score, info:`${S.diff.name}, 정확도 ${S.lastAcc}%, 최대 ${S.maxCombo}콤보` });
