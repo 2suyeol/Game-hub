@@ -11,12 +11,12 @@
 (function(root){
   /* ---------- 난이도: 여기만 고치면 됨 ----------
      hp: 딜러 하트, items: 더미를 새로 섞을 때마다 받는 아이템 수
-     decks: [금화, 조커] 중 하나가 뽑힘, slip: 딜러가 확률을 무시하고 아무렇게나 고를 확률,
+     decks: [금화, 조커] 중 하나가 뽑힘 (바로 전 더미와 같은 구성은 안 나옴), slip: 딜러가 확률을 무시하고 아무렇게나 고를 확률,
      heat: 딜러가 쌓을 수 있는 기세 (안 쓰면 MAX_HEAT). 견습 딜러는 0이라 한 번에 하트 1개만 깎음 */
   const STAGES = [
-    { name: '견습 딜러',   hp: 2, items: 0, decks: [[2,1],[2,2],[3,2]],             slip: .55, heat: 0, pool: [] },
-    { name: '지배인',      hp: 4, items: 2, decks: [[2,2],[3,2],[3,3],[4,2]],       slip: .25, pool: ['peek','burn','swap','heal'] },
-    { name: '하우스 주인', hp: 5, items: 3, decks: [[3,2],[3,3],[4,3],[2,3],[4,4]], slip: .05, pool: ['peek','burn','swap','heal','cuff','red'] }
+    { name: '견습 딜러',   hp: 2, items: 0, decks: [[2,1],[3,1],[2,2],[3,2],[4,2],[3,3]], slip: .55, heat: 0, pool: [] },
+    { name: '지배인',      hp: 4, items: 2, decks: [[2,2],[3,2],[4,2],[2,3],[3,3],[4,3],[5,3]], slip: .25, pool: ['peek','burn','swap','heal'] },
+    { name: '하우스 주인', hp: 5, items: 3, decks: [[3,2],[4,2],[2,3],[3,3],[4,3],[5,3],[3,4],[4,4]], slip: .05, pool: ['peek','burn','swap','heal','cuff','red'] }
   ];
   const MY_HP = 4, MAX_ITEMS = 6, MAX_HEAT = 2;
   // 칩: 금화를 연달아 뒤집을수록 커짐(최대 5배), 딜러 하트 하나, 딜러를 이겼을 때, 남은 내 하트 하나
@@ -38,7 +38,8 @@
     return a;
   }
 
-  function newGame(){ return { chips: 0, stage: -1, think: 0, golds: 0, hits: 0 }; }
+  // last: 지난 판의 첫 더미 (예: '3,2'). 새 판이 같은 패로 시작하지 않게
+  function newGame(last = ''){ return { last, chips: 0, stage: -1, think: 0, golds: 0, hits: 0 }; }
   function newMatch(S, stage){
     const g = STAGES[stage];
     return Object.assign(S, {
@@ -49,9 +50,9 @@
   }
   // 새 더미. 항상 내 차례부터
   function deal(S, rnd = Math.random){
-    const g = STAGES[S.stage], [gold, joker] = pick(g.decks, rnd), got = { me: [], dl: [] };
+    const g = STAGES[S.stage], [gold, joker] = pick(g.decks.filter(d => d.join() !== S.last), rnd), got = { me: [], dl: [] };
     S.deck = shuffle([...Array(gold).fill(false), ...Array(joker).fill(true)], rnd);
-    S.start = { gold, joker }; S.used = []; S.turn = 'me'; S.streak = 0;
+    S.last = gold + ',' + joker; S.start = { gold, joker }; S.used = []; S.turn = 'me'; S.streak = 0;
     for (const w of ['me', 'dl']){
       S[w].skip = false; S[w].known = null; S[w].heat = 0;
       for (let i = 0; i < g.items && S[w].items.length < MAX_ITEMS; i++){ const it = pick(g.pool, rnd); S[w].items.push(it); got[w].push(it); }
@@ -150,5 +151,11 @@
     return { target: known === true ? other(who) : known === false ? who : rnd() < .5 ? who : other(who) };
   }
 
-  root.Rules = { STAGES, ITEMS, CHIP, MY_HP, MAX_ITEMS, MAX_HEAT, newGame, newMatch, deal, flip, use, canUse, win, lose, think, jokers, other };
+  // 연습용 더미: 금화가 많은 동안은 내가, 반반이 되면 딜러에게. 이 순서대로 나와야 배우기 쉬워서 앞쪽만 맞춰 두고 나머지는 섞음
+  function lesson(last = '', rnd = Math.random){
+    const [gold, joker] = pick([[2,1],[3,1],[3,2],[4,2],[4,3]].filter(d => d.join() !== last), rnd), mine = gold - joker;
+    return { gold, joker, mine, deck: [...Array(mine).fill(false), true, ...shuffle([...Array(joker).fill(false), ...Array(joker - 1).fill(true)], rnd)] };
+  }
+
+  root.Rules = { lesson, STAGES, ITEMS, CHIP, MY_HP, MAX_ITEMS, MAX_HEAT, newGame, newMatch, deal, flip, use, canUse, win, lose, think, jokers, other };
 })(typeof window === 'undefined' ? globalThis : window);

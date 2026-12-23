@@ -200,7 +200,7 @@
     if (stage) await itemIntro(stage);
     let first = true;
     while (S.me.hp > 0 && S.dl.hp > 0){
-      if (!S.deck.length){ await deal(first); first = false; }
+      if (!S.deck.length){ await deal(first); if (first && !stage) memo('first', S.last); first = false; }
       S.turn === 'me' ? await myTurn() : await dealerTurn();
     }
     Sound.stopMusic(); return S.dl.hp <= 0;
@@ -226,11 +226,18 @@
 
   /* ---------- 연습: 바로 직접 해보고, 동작은 조이콘 그림(joy-guide.js)으로 알려줌 ---------- */
   let tutoring = false;
-  function rig(){ R.newMatch(S, 0); S.dl.hp = S.dl.max = 3; S.deck = [false, true, false]; S.start = { gold: 2, joker: 1 }; S.chips = 0; }
+  // 지난번에 나온 패를 기억해 두고 새로 할 때마다 다른 패로 시작함 (게임을 껐다 켜도)
+  const memo = (k, v) => { try{ if (v === undefined) return localStorage.getItem('joker_' + k) || ''; localStorage.setItem('joker_' + k, v); }catch(e){} return ''; };
+  function rig(){
+    const L = R.lesson(memo('lesson')); memo('lesson', L.gold + ',' + L.joker);
+    R.newMatch(S, 0); S.dl.hp = S.dl.max = 3; S.deck = L.deck; S.start = { gold: L.gold, joker: L.joker }; S.chips = 0; return L.mine;
+  }
   async function tutorial(){
-    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; rig(); sync(); V.deckN = 0; V.used = []; $('count').hidden = true; $('tut').hidden = false;
+    tutoring = true; V.stage = 0; V.rise = 1; V.dark = 0; V.cracks = 0; hud(true); $('who').hidden = $('chips').hidden = true; const mineN = rig(); sync(); V.deckN = 0; V.used = []; $('count').hidden = true; $('tut').hidden = false;
     await shuffleIn();
-    for (const [must, text, after] of [['me', '금화가 더 많아요. 내가 뒤집기', '금화! 불꽃이 켜지고 한 번 더 해요'], ['dl', '이제 조커가 나올 차례. 딜러에게 넘기기', '조커! 받은 쪽은 하트를 잃어요']]){
+    const steps = Array.from({ length: mineN }, (_, i) => ['me', i ? '아직 금화가 더 많아요. 한 번 더 뒤집기' : '금화가 더 많아요. 내가 뒤집기', '금화! 불꽃이 켜지고 한 번 더 해요']);
+    steps.push(['dl', '이제 조커가 절반이에요. 딜러에게 넘기기', '조커! 받은 쪽은 하트를 잃어요']);
+    for (const [must, text, after] of steps){
       const a = await ask('turn', 0, { must, tut: text }); JoyGuide.hide(); await reveal('me', a.target); say(after); await wait(1700);
     }
     $('tut').hidden = true; say('상대의 하트를 먼저 없애면 이겨요!'); Sound.win(); await wait(1700);
@@ -243,7 +250,7 @@
   /* ---------- 전체 흐름 ---------- */
   function start(){ Sound.pick(); go('play'); mine = null; panel(''); S = R.newGame(); quiet(tutorial().then(play)); }
   const play = () => quiet((async () => {
-    S = R.newGame(); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
+    S = R.newGame(memo('first')); chipShown = 0; $('chipN').textContent = '0'; go('play'); let cleared = 0;
     for (let st = 0; st < R.STAGES.length; st++){
       if (!await match(st)){
         const { before } = R.lose(S); V.face = 'laugh'; Sound.lose(); Sound.laugh(); say(''); await wait(900);
