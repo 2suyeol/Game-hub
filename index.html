@@ -87,7 +87,7 @@ main{display:flex;flex-direction:column;justify-content:center;align-items:cente
 #detail p{font-size:calc(3.3*var(--u));font-weight:800;line-height:1.35;text-shadow:0 2px 6px rgba(0,0,0,.45)}
 #detail h2:empty,#detail p:empty{display:none}
 #best{display:inline-flex;align-items:center;gap:calc(1.1*var(--u));margin-top:calc(1.6*var(--u));font-size:calc(2.6*var(--u));font-weight:700;color:var(--lantern)}
-#best svg{width:calc(4.4*var(--u))}
+#best svg{width:calc(3.4*var(--u))}
 #best b{font-family:var(--display);font-weight:400;font-size:1.28em}
 
 footer{display:flex;justify-content:center;gap:calc(4.5*var(--u));padding:0 0 calc(3.6*var(--u));font-weight:700}
@@ -154,13 +154,15 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #mine{width:fit-content;margin-top:calc(1.2*var(--u));font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.45)}
 #mine > span{font-size:calc(2.6*var(--u))}
 #mine b{display:block;font-family:var(--display);font-weight:400;font-size:calc(6.2*var(--u));line-height:1.1;color:var(--lantern);white-space:nowrap}
-#mine p{display:flex;justify-content:space-between;gap:calc(2.4*var(--u));font-size:calc(2.2*var(--u));line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+#mine .row{display:flex;align-items:center;gap:calc(1.8*var(--u))}
+#mine .row span{display:inline-flex;align-items:center;gap:calc(.6*var(--u));font-size:calc(3.2*var(--u));white-space:nowrap} #mine .row svg{width:calc(3.8*var(--u))}
+#mine p{display:flex;width:fit-content;min-width:calc(24*var(--u));justify-content:space-between;gap:calc(2.4*var(--u));font-size:calc(2.2*var(--u));line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
 #me{display:grid;justify-items:end;gap:calc(.9*var(--u));margin-top:calc(1.4*var(--u))}
 #me span{font-size:calc(2.6*var(--u));font-weight:700}
 #me b{font-family:var(--display);font-weight:400;font-size:calc(5*var(--u));line-height:1;letter-spacing:.04em}
-.chips{display:flex;gap:calc(.8*var(--u))}
-.chips svg{width:calc(4.6*var(--u));filter:drop-shadow(0 calc(.4*var(--u)) calc(.5*var(--u)) rgba(0,0,0,.5))}
-.chips .gone{opacity:.24;filter:grayscale(1)}
+.turns{display:flex;gap:calc(.8*var(--u))}
+.turns svg{width:calc(3.6*var(--u));filter:drop-shadow(0 calc(.4*var(--u)) calc(.5*var(--u)) rgba(0,0,0,.5))}
+.turns .gone{opacity:.24;filter:grayscale(1)}
 
 /* 한 게임이 끝난 뒤: 점수, 순위, 남은 기회. 모두 끝나면 총점 */
 #done{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:1fr auto;outline:none;font-size:calc(2.6*var(--u));font-weight:700;
@@ -176,13 +178,17 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #done li i{font-family:var(--display);font-style:normal;color:var(--lantern)}
 #done li.me{background:var(--paper);color:var(--black)} #done li.me i{color:var(--suit)}
 #done .end{display:grid;justify-items:center;gap:calc(1.8*var(--u));padding:calc(3.4*var(--u)) 0 calc(4.6*var(--u));background:rgba(20,6,10,.6);border-top:calc(.35*var(--u)) solid var(--brass)}
-#done .chips svg{width:calc(7*var(--u))}
-#done .chips .now{animation:spend .7s .5s ease both}
+#done .turns svg{width:calc(5.4*var(--u))}
+#done .turns .now{animation:spend .7s .5s ease both}
 #done .say{font-family:var(--display);font-weight:400;font-size:calc(5.2*var(--u));line-height:1.1}
 #done .so{font-size:calc(3.2*var(--u))} #done .so b{font-family:var(--display);font-weight:400;font-size:1.3em;color:var(--lantern)}
 #done .go{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-#done.sum h2{font-size:calc(6*var(--u))} #done.sum .score{font-size:calc(17*var(--u));color:var(--lantern)}
-#done.sum li{height:calc(9*var(--u));font-size:calc(3.8*var(--u))} #done.sum li.none{color:var(--muted)}
+#done.sum .top{flex-wrap:wrap;align-content:center;gap:calc(4.5*var(--u)) calc(10*var(--u))}
+#done.sum .mine{min-width:0} #done.sum h2{font-size:calc(5*var(--u))}
+#done.sum .score{display:flex;align-items:center;justify-content:center;gap:calc(2.4*var(--u));font-size:calc(16*var(--u));color:var(--lantern)}
+#done.sum .pile{display:flex} #done.sum .pile svg{width:calc(12*var(--u));filter:drop-shadow(0 calc(.5*var(--u)) calc(.8*var(--u)) rgba(0,0,0,.5))} #done.sum .pile svg + svg{margin-left:calc(-5*var(--u))}
+#done.sum ol{display:grid;grid-template-columns:repeat(var(--plays),1fr);gap:calc(1.6*var(--u));width:calc(148*var(--u))}
+#done.sum li{height:calc(9*var(--u));margin:0;font-size:calc(3.2*var(--u));white-space:nowrap} #done.sum li.none{color:var(--muted)}
 #done.sum .say{color:var(--lantern);font-size:calc(6.4*var(--u))}
 @keyframes spend{from{opacity:1;filter:none;transform:none}40%{transform:translateY(-45%) rotate(20deg)}to{opacity:.24;filter:grayscale(1);transform:none}}
 #hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:90vw;background:rgba(26,12,16,.9);color:var(--paper);
@@ -218,13 +224,13 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=10"></script>
-<script src="joycon.js?v=10"></script>
-<script src="joy-check.js?v=10"></script>
-<script src="pad-form.js?v=10"></script>
-<script src="turns.js?v=10"></script>
-<script src="records.js?v=10"></script>
-<script src="record-room.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="joycon.js?v=11"></script>
+<script src="joy-check.js?v=11"></script>
+<script src="pad-form.js?v=11"></script>
+<script src="turns.js?v=11"></script>
+<script src="records.js?v=11"></script>
+<script src="record-room.js?v=11"></script>
 </head>
 <body>
 
@@ -403,7 +409,7 @@ function select(i){
   const g = games[sel], best = bestScore(g.id);
   $('#detail h2').textContent = '';
   $('#detail p').textContent = g.desc || '';
-  $('#best').innerHTML = CHIP
+  $('#best').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${SUIT.star}"/></svg>`
     + (best != null ? `<span>최고 기록 <b>${best.toLocaleString()}</b>점</span>` : '<span>첫 기록에 도전하세요</span>');
 }
 
@@ -428,7 +434,9 @@ function move(dx, dy){
    → 다 쓰면 총점을 보여주고(showSum) 처음으로 */
 let me = '', door = false, begun = false, done = false, over = '', overAt = 0;      // begun: 본게임이 시작됨, done: 끝까지 함, over: 떠 있는 결과 화면 ('game' 한 게임, 'sum' 총점)
 const HOLD = { game: 20000, sum: 120000 };               // 결과 화면이 저절로 넘어가기까지. 총점은 칩을 받을 때까지 보고 있어야 해서 김
-const chipRow = (left, now) => `<div class="chips">${Array.from({ length: Turns.max }, (_, i) => CHIP.replace('<svg', `<svg class="${i < left ? '' : i === left && now ? 'gone now' : 'gone'}"`)).join('')}</div>`;
+// 남은 기회는 카드로 (칩은 총점에 따라 받는 것이라 그림을 나눔)
+const TURN = `<svg viewBox="0 0 36 48" aria-hidden="true"><rect width="36" height="48" rx="5" fill="#f8efdb"/><rect x="3.5" y="3.5" width="29" height="41" rx="3" fill="#c9203b"/><path fill="#f8efdb" transform="translate(9.6 15.6) scale(.7)" d="${SUIT.star}"/></svg>`;
+const turnRow = (left, now) => `<div class="turns">${Array.from({ length: Turns.max }, (_, i) => TURN.replace('<svg', `<svg class="${i < left ? '' : i === left && now ? 'gone now' : 'gone'}"`)).join('')}</div>`;
 
 /* 연결 안내가 걷히고 아무도 하고 있지 않으면 학번 칸을 띄움. 상태가 바뀔 때마다 부름 */
 function showDoor(){
@@ -443,16 +451,18 @@ function showDoor(){
 }
 function signIn(sid){
   const bad = Records.check(sid); if (bad) return bad;
-  if (!Turns.left(sid)) return `기회를 전부 소진한 학번입니다 (총점 ${Turns.total(sid).sum.toLocaleString()}점)`;
+  if (!Turns.left(sid)) return `기회를 전부 소진한 학번입니다 (총점 ${Turns.total(sid).sum.toLocaleString()}점${Turns.giveChips ? `, 칩 ${Turns.chips(Turns.total(sid).sum)}개` : ''})`;
   me = sid; lastActivity = performance.now(); showDoor(); drawMe(); deal();
 }
 function signOut(){ me = ''; drawMe(); select(0); showDoor(); }
 function drawMe(){
   const box = $('#me'), mine = $('#mine'); box.hidden = mine.hidden = $('#other').hidden = !me;
   if (!me) return;
-  box.innerHTML = `<b>${me}</b>${chipRow(Turns.left(me))}<span>남은 기회 ${Turns.left(me)}번</span>`;
+  box.innerHTML = `<b>${me}</b>${turnRow(Turns.left(me))}<span>남은 기회 ${Turns.left(me)}번</span>`;
   const { plays, sum } = Turns.total(me);
-  mine.replaceChildren(make('span', '', '내 점수'), make('b', '', sum.toLocaleString() + '점'), ...plays.map(r => {
+  const row = make('div', 'row'); row.append(make('b', '', sum.toLocaleString() + '점'));
+  if (Turns.giveChips){ const c = make('span'); c.innerHTML = `${CHIP}칩 ${Turns.chips(sum)}개`; row.append(c); }
+  mine.replaceChildren(make('span', '', '내 점수'), row, ...plays.map(r => {
     const p = make('p'); p.append(make('span', '', titleOf(r.game)), make('span', '', r.score.toLocaleString())); return p;
   }));
 }
@@ -471,12 +481,12 @@ function finish(o, data){
 }
 const titleOf = id => (games.find(g => g.id === id) || { title: id }).title;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-/* 결과 화면을 채우고 띄움. mine 왼쪽의 큰 점수, list 오른쪽 목록, say 아래에 나올 줄들, go A를 누르면 */
+/* 결과 화면을 채우고 띄움. mine 큰 점수 (여러 덩어리면 배열), list 오른쪽 목록, say 아래에 나올 줄들, go A를 누르면 */
 function showOver(kind, mine, list, say, go){
   over = kind; overAt = performance.now();
   const box = $('#done'), top = make('div', 'top'), end = make('div', 'end'), b = make('button', 'go');
   box.className = kind === 'sum' ? 'sum' : '';
-  top.append(mine, list); end.innerHTML = chipRow(Turns.left(me), kind === 'game');
+  top.append(...[mine].flat(), list); end.innerHTML = kind === 'game' ? turnRow(Turns.left(me), true) : '';
   b.type = 'button'; b.tabIndex = -1; b.append(make('span', 'key', 'A'), go); b.onclick = next;
   end.append(...say, b); box.replaceChildren(top, end);
   box.hidden = false; box.focus(); $('#toast').classList.remove('show');
@@ -506,7 +516,13 @@ function showSum(){
     const r = plays[i], li = make('li', r ? '' : 'none');
     li.append(make('i', '', i + 1), make('span', '', r ? titleOf(r.game) : '기록 없음'), make('span', '', (r ? r.score : 0).toLocaleString())); list.append(li);
   }
-  showOver('sum', mine, list, [make('div', 'say', '기회를 전부 소진하였습니다')], '처음 화면으로');
+  const tops = [mine];
+  if (Turns.giveChips){
+    const n = Turns.chips(sum), won = make('div', 'mine'), s = make('div', 'score'), pile = make('span', 'pile');
+    pile.innerHTML = CHIP.repeat(n); if (n) s.append(pile); s.append(n + '개'); won.append(make('h2', '', '받을 칩'), s); tops.push(won);
+  }
+  list.style.setProperty('--plays', Turns.max);
+  showOver('sum', tops, list, [make('div', 'say', '기회를 전부 소진하였습니다')], '처음 화면으로');
 }
 /* 결과 화면 다음: 기회가 남았으면 홈, 다 썼으면 총점을 거쳐 처음 화면 */
 function next(){

@@ -153,7 +153,7 @@
   const parts = plays => plays.map(r => `${name(r.game)} ${r.score.toLocaleString()}`).join(', ');
   function turnTable(list){
     const t = el('table'), h = el('tr'), th = el('thead'), tb = el('tbody');
-    [['학번'], ['총점', 'r'], ['게임마다 받은 점수'], ['쓴 기회', 'r'], ['마지막으로 한 시각'], ['']].forEach(([s, c]) => h.append(el('th', c, s)));
+    [['학번'], ['총점', 'r'], ...(Turns.giveChips ? [['칩', 'r']] : []), ['게임마다 받은 점수'], ['쓴 기회', 'r'], ['마지막으로 한 시각'], ['']].forEach(([s, c]) => h.append(el('th', c, s)));
     th.append(h); t.append(th, tb);
     list.forEach(r => {
       const tr = el('tr'), td = el('td', 'r'), t = Turns.total(r.sid);
@@ -161,7 +161,7 @@
       const every = btn('', '모두 돌려주기', () => giveBack(() => Turns.give(r.sid, Turns.max), `학번 ${r.sid}의 기회를 모두 돌려줬습니다`));
       for (const b of [some, every]) b.setAttribute('aria-label', `${r.sid} ${b.textContent}`);
       td.append(some, every);
-      tr.append(el('td', '', r.sid), el('td', 'pt r', t.sum.toLocaleString()), el('td', 'wide', parts(t.plays)), el('td', 'r', `${Math.min(r.used, Turns.max)} / ${Turns.max}번`), el('td', '', when(r.at)), td); tb.append(tr);
+      tr.append(el('td', '', r.sid), el('td', 'pt r', t.sum.toLocaleString()), ...(Turns.giveChips ? [el('td', 'pt r', Turns.chips(t.sum) + '개')] : []), el('td', 'wide', parts(t.plays)), el('td', 'r', `${Math.min(r.used, Turns.max)} / ${Turns.max}번`), el('td', '', when(r.at)), td); tb.append(tr);
     });
     return t;
   }
@@ -237,9 +237,9 @@
   function csv(){
     const q = v => '"' + String(v).replace(/"/g, '""') + '"';
     const sid = s => /^0\d+$/.test(s) ? q(`="${s}"`) : q(/^[=+\-@]/.test(s) ? "'" + s : s);        // 0으로 시작하는 학번의 0이 사라지지 않게
-    const out = [['게임', '순위', '학번', '점수', '내용', '한 판 수', '시각', '비고', '원래 점수'].map(q).join(',')];
-    games.forEach(g => Records.ranks(g.id).forEach((r, i) => out.push([q(g.title), i + 1, sid(r.sid), r.score, q(r.info || ''), r.plays, q(when(r.at)), q(r.mark || ''), r.raw == null ? '' : r.raw].join(','))));
-    if (Turns.on) Turns.all().map(t => ({ ...t, ...Turns.total(t.sid) })).sort((a, b) => b.sum - a.sum).forEach((t, i) => out.push([q('총점'), i + 1, sid(t.sid), t.sum, q(parts(t.plays)), t.used, q(when(t.at)), q(''), ''].join(',')));
+    const out = [['게임', '순위', '학번', '점수', '내용', '한 판 수', '시각', '비고', '원래 점수', '칩'].map(q).join(',')];
+    games.forEach(g => Records.ranks(g.id).forEach((r, i) => out.push([q(g.title), i + 1, sid(r.sid), r.score, q(r.info || ''), r.plays, q(when(r.at)), q(r.mark || ''), r.raw == null ? '' : r.raw, ''].join(','))));
+    if (Turns.on) Turns.all().map(t => ({ ...t, ...Turns.total(t.sid) })).sort((a, b) => b.sum - a.sum).forEach((t, i) => out.push([q('총점'), i + 1, sid(t.sid), t.sum, q(parts(t.plays)), t.used, q(when(t.at)), q(''), '', Turns.giveChips ? Turns.chips(t.sum) : ''].join(',')));
     return '\uFEFF' + out.join('\r\n') + '\r\n';
   }
   function download(){
