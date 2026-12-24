@@ -26,6 +26,7 @@
   },
   {
     "id": "rhythm",
+    "off": true,
     "title": "비트 슬래셔",
     "desc": "양손에 조이콘을 쥐고 날아오는 큐브를 베세요.",
     "path": "games/rhythm/index.html",

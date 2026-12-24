@@ -224,13 +224,13 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <!-- 아래 파일을 고치면 v 숫자를 모두 올리세요. 새로고침만 해도 브라우저가 새 파일을 받습니다 -->
-<script src="config.js?v=11"></script>
-<script src="joycon.js?v=11"></script>
-<script src="joy-check.js?v=11"></script>
-<script src="pad-form.js?v=11"></script>
-<script src="turns.js?v=11"></script>
-<script src="records.js?v=11"></script>
-<script src="record-room.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="joycon.js?v=12"></script>
+<script src="joy-check.js?v=12"></script>
+<script src="pad-form.js?v=12"></script>
+<script src="turns.js?v=12"></script>
+<script src="records.js?v=12"></script>
+<script src="record-room.js?v=12"></script>
 </head>
 <body>
 
@@ -289,7 +289,7 @@ const frame = $('#frame'), cursor = $('#cursor'), ring = $('#exitRing');
 document.title = C.title;
 $('#brand').textContent = C.title;
 
-let games = [], sel = 0, current = null, padOverride = null;
+let all = [], games = [], sel = 0, current = null, padOverride = null;
 let joy = { connected: false, ready: false, motion: false, keys: new Set(), a: 0, b: 0, hands: { L: null, R: null }, links: { L: '', R: '' } }, lastFrame = 0;
 let ref = null, cur = { x: .5, y: .5 }, lastPtr = null;
 let homeHeld = false, homeDownAt = 0, lastActivity = performance.now(), loadTimer = null;
@@ -316,7 +316,7 @@ function toast(msg, ms = 2600){
 async function loadGames(){
   try{
     const r = await fetch('games.json', { cache: 'no-store' });
-    games = await r.json();
+    all = await r.json(); games = all.filter(g => !g.off);      // "off": true면 홈 화면에서 숨김
   }catch(e){
     $('#detail h2').textContent = '게임 목록을 불러오지 못했습니다';
     $('#detail p').textContent = location.protocol === 'file:'
@@ -324,7 +324,7 @@ async function loadGames(){
       : 'games.json 파일의 쉼표와 따옴표를 확인하세요.';
     return;
   }
-  renderGrid(); select(0); showDoor();
+  JoyCheck.pair = pair(); renderGrid(); select(0); setStatus();
   let id = null;                                  // 예전 화면이라 게임이 새로 읽게 한 경우 (hub-sdk.js의 renew): 고른 게임을 다시 엶
   try{ id = sessionStorage.getItem('hub-reopen'); sessionStorage.removeItem('hub-reopen'); }catch(e){}
   const again = games.findIndex(g => g.id === id);
@@ -479,7 +479,7 @@ function finish(o, data){
   const wait = n => { const row = mine(); if (current !== g) return; row || n > 20 ? showDone(g, row, o.big) : setTimeout(wait, 50, n + 1); };
   wait(0);
 }
-const titleOf = id => (games.find(g => g.id === id) || { title: id }).title;
+const titleOf = id => (all.find(g => g.id === id) || { title: id }).title;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /* 결과 화면을 채우고 띄움. mine 큰 점수 (여러 덩어리면 배열), list 오른쪽 목록, say 아래에 나올 줄들, go A를 누르면 */
 function showOver(kind, mine, list, say, go){
@@ -534,12 +534,13 @@ function next(){
 
 /* ---------- 조이콘 연결 ---------- */
 let bypass = false, stickAim = false;     // stickAim: 이번 게임은 움직임 대신 스틱으로 조준
+const pair = () => games.some(g => g.input === 'pair');      // 양손 게임이 없으면 왼쪽 조이콘은 연결하라고 하지 않음
 function setStatus(){
   const on = joy.connected, { L, R } = joy.hands, both = !!(L && R);
   $('#dot').classList.toggle('on', on);
   $('#statusText').textContent = !on ? '조이콘을 기다리는 중' : both ? '조이콘 2개 연결됨' : joy.motion ? `${L ? '왼쪽' : '오른쪽'} 조이콘 연결됨` : '컨트롤러 연결됨 · 스틱 조준';
-  $('#hidTop').textContent = R ? '왼쪽 연결' : '오른쪽 연결';           // 오른쪽은 모든 게임에, 왼쪽은 비트 슬래셔에 필요함
-  $('#hidTop').hidden = both || !JoyCon.canMotion;
+  $('#hidTop').textContent = R ? '왼쪽 연결' : '오른쪽 연결';           // 오른쪽은 모든 게임에, 왼쪽은 양손 게임에 필요함
+  $('#hidTop').hidden = (pair() ? both : !!R) || !JoyCon.canMotion;
   const home = $('#home'), gate = !on && !bypass, was = home.classList.contains('waiting');
   $('#join').hidden = !gate;
   home.classList.toggle('waiting', gate);
@@ -578,10 +579,10 @@ function tellPicked(){
     picked.delete(h);
   }
 }
-/* side: 고를 쪽. 안 적으면 오른쪽, 오른쪽이 있으면 왼쪽 */
+/* side: 고를 쪽. 안 적으면 오른쪽. 양손 게임이 있으면 오른쪽 다음에 왼쪽 */
 async function connectMotion(side, all){
   if (!JoyCon.canMotion){ toast('이 브라우저에서는 조이콘을 연결할 수 없습니다. 크롬이나 엣지로 열어주세요', 6000); return; }
-  const want = side || (JoyCon.has('R') ? 'L' : 'R');       // 모든 게임에 쓰는 오른쪽부터
+  const want = side || (pair() && JoyCon.has('R') ? 'L' : 'R');       // 모든 게임에 쓰는 오른쪽부터
   try{
     const got = await JoyCon.request(want, all); JoyCheck.note = got && got.length > 1 ? got : '';
     if (got === 'L' || got === 'R') picked.add(got);
@@ -622,7 +623,7 @@ function readJoy(now){
   else if (joy.ready && current && !PadForm.isOpen && current.input !== 'camera') onOrientation(joy);
   if (current && current.hold === 'side' && joy.side) toGame(Object.assign({ type: 'side' }, joy.side));
 }
-/* 비트 슬래셔처럼 두 개를 쓰는 게임이 아니면 게임을 하는 동안 왼쪽 조이콘은 읽지 않음 */
+/* 두 개를 쓰는 게임(input이 pair)이 아니면 게임을 하는 동안 왼쪽 조이콘은 읽지 않음 */
 function useRightOnly(on){ stickAim = false; JoyCon.solo(on, current && current.pad === 'motion'); joy = JoyCon.poll(0); }
 /* 양손에 하나씩 쥐는 게임: 조준 대신 두 조이콘의 방향과 빠르기를 따로 보냄 */
 function sendHands(now){
@@ -892,7 +893,7 @@ for (const type of ['pointermove', 'keydown']) addEventListener(type, () => { la
 addEventListener('keydown', e => {
   if (over){ e.preventDefault(); if (!e.repeat && ['Enter', 'Space', 'KeyZ', 'Escape'].includes(e.code)) next(); return; }
   if (current){ if (e.key === 'Escape') exitGame('홈으로 돌아왔습니다'); return; }
-  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); RecordRoom.open(games, sel, C.title); return; }
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); RecordRoom.open([...games, ...all.filter(g => g.off && Records.all(g.id).length)], sel, C.title); return; }      // 숨긴 게임도 기록이 남아 있으면 지울 수 있게
   if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); JoyCheck.open(); return; }
   if ($('#home').classList.contains('waiting')){
     if (e.key === 'Enter'){ e.preventDefault(); enterWithoutJoycon(); }

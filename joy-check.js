@@ -1,6 +1,6 @@
 /*
- * joy-check.js — 조이콘 점검 화면. 홈 화면에서 키보드 J, 또는 비트 슬래셔 시작 화면의 "조이콘 점검"으로 열림
- * 연결이 어느 단계에서 막혔는지 왼쪽과 오른쪽을 따로 보여줌. 맨 아래 작은 글씨는 문제를 알릴 때 사진으로 찍어 보내는 용도
+ * joy-check.js — 조이콘 점검 화면. 홈 화면에서 키보드 J, 또는 처음 연결 화면의 "조이콘 점검"으로 열림
+ * 연결이 어느 단계에서 막혔는지 보여줌. 양손 게임이 있을 때만(pair) 왼쪽도 나옴. 맨 아래 작은 글씨는 문제를 알릴 때 사진으로 찍어 보내는 용도
  */
 (function(){
   let box = null, timer = 0, back = null, was = {}, old = 0;
@@ -20,7 +20,8 @@
 #check>div{width:min(62em,94vw);padding:1.2em 0}
 #check h2{font-family:var(--display);font-weight:400;font-size:1.9em}
 #check .two{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin:.9em 0}
-#check .side{padding:1.2em 1.4em;border-radius:1em;background:#2a0c13;border:3px solid #4a2029}
+#check .two.one{grid-template-columns:1fr}
+#check .side{justify-self:stretch;padding:1.2em 1.4em;border-radius:1em;background:#2a0c13;border:3px solid #4a2029}
 #check .side.ok{border-color:var(--lantern)}
 #check h3{font-family:var(--display);font-weight:400;font-size:1.4em}
 #check ol{display:flex;gap:.4em;margin:.8em 0;padding:0;list-style:none}
@@ -39,8 +40,8 @@
     if (box) return;
     if (!document.getElementById('checkCss')){ const s = el('style', '', css); s.id = 'checkCss'; document.head.append(s); }
     back = document.activeElement; box = el('div'); box.id = 'check'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '조이콘 점검');
-    const page = el('div'), two = el('div', 'two'), row = el('div', 'row');
-    for (const [h, name] of [['L', '왼쪽 조이콘'], ['R', '오른쪽 조이콘']]){
+    const page = el('div'), two = el('div', api.pair ? 'two' : 'two one'), row = el('div', 'row');
+    for (const [h, name] of api.pair ? [['L', '왼쪽 조이콘'], ['R', '오른쪽 조이콘']] : [['R', '오른쪽 조이콘']]){
       const s = el('div', 'side'), ol = el('ol'), r = el('div', 'row'); s.dataset.side = h;
       STEPS.forEach(t => ol.append(el('li', '', t)));
       r.append(btn('gold', '고르기', () => api.pick(h)), btn('', '목록에 없어요', () => api.pick(h, true)));
@@ -48,7 +49,7 @@
     }
     row.append(btn('', '연결 지우고 처음부터', () => JoyCon.forget()), btn('gold end', '닫기 (Esc)', close));
     page.append(el('h2', '', '조이콘 점검'), two,
-      el('p', '', '목록이 비어 있으면 노트북 블루투스 설정에서 Joy-Con (L)과 Joy-Con (R)이 "연결됨"인지 보세요. 아니면 그 기기를 지우고, 조이콘 옆면의 동기화 버튼을 불이 움직일 때까지 눌러 다시 추가합니다. 스위치 본체는 꺼 두세요. 스위치 2용 조이콘은 쓸 수 없습니다.'),
+      el('p', '', `목록이 비어 있으면 노트북 블루투스 설정에서 ${api.pair ? 'Joy-Con (L)과 ' : ''}Joy-Con (R)이 "연결됨"인지 보세요. 아니면 그 기기를 지우고, 조이콘 옆면의 동기화 버튼을 불이 움직일 때까지 눌러 다시 추가합니다. 스위치 본체는 꺼 두세요. 스위치 2용 조이콘은 쓸 수 없습니다.`),
       row, el('div', 'raw'));
     box.append(page); document.body.append(box); was = {}; old = performance.now(); draw(); timer = setInterval(draw, 300);
     box.querySelector('.gold').focus();
@@ -77,5 +78,5 @@
   }
   addEventListener('keydown', e => { if (box && e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (box) e.stopImmediatePropagation(); }, true);
 
-  const api = window.JoyCheck = { open, close, pick: null, note: '', get isOpen(){ return !!box; } };
+  const api = window.JoyCheck = { open, close, pick: null, pair: false, note: '', get isOpen(){ return !!box; } };
 })();
