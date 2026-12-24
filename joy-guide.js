@@ -107,6 +107,7 @@
     set(parts.O, { r: 26 + 22 * ripple, opacity: ripple > 0 && ripple < 1 ? (1 - ripple).toFixed(2) : 0 });
   }
   function frame(now){
+    if (!spec) return;
     raf = requestAnimationFrame(frame);
     const o = spec, t = Math.max(0, now - t0) / 1000;   // 첫 프레임의 시각은 t0보다 조금 이를 수 있음
     if (o.move === 'aim'){                                  // 버튼 글자는 기울지 않게 되돌림

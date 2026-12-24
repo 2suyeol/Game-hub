@@ -11,15 +11,14 @@
  */
 (function(root){
   /* ---------- 난이도: 여기만 고치면 됨 ----------
-     hp: 딜러 하트, items: 더미를 새로 섞을 때마다 받는 아이템 수
+     hp: 딜러 하트, look: 딜러의 겉모습과 음악 (0 견습, 1 지배인, 2 하우스 주인), items: 더미를 새로 섞을 때마다 받는 아이템 수
      decks: [금화, 조커] 중 하나가 뽑힘 (바로 전 더미와 같은 구성은 안 나옴),
      slip: 딜러가 따져 보지 않고 아무렇게나 고를 확률, greed: 딜러가 위험해도 직접 뒤집으려는 정도 */
   const STAGES = [
-    { name: '견습 딜러',   hp: 2, items: 0, decks: [[2,1],[3,1],[2,2],[3,2],[4,2],[3,3]], slip: .4,  greed: .1, pool: [] },
-    { name: '지배인',      hp: 3, items: 1, decks: [[2,2],[3,2],[4,2],[2,3],[3,3],[4,3],[5,3]], slip: .15, greed: .06, pool: ['peek','burn','swap','heal'] },
-    { name: '하우스 주인', hp: 4, items: 2, decks: [[3,2],[4,2],[2,3],[3,3],[4,3],[5,3],[3,4],[4,4]], slip: .05, greed: .03, pool: ['peek','burn','swap','heal','cuff','red'] }
+    { name: '지배인',      hp: 2, look: 1, items: 1, decks: [[2,2],[3,2],[4,2],[2,3],[3,3],[4,3],[5,3]], slip: .35, greed: .1,  pool: ['peek','burn','swap','heal'] },
+    { name: '하우스 주인', hp: 3, look: 2, items: 2, decks: [[3,2],[4,2],[2,3],[3,3],[4,3],[5,3],[3,4],[4,4]], slip: .05, greed: .03, pool: ['peek','burn','swap','heal','cuff','red'] }
   ];
-  const MY_HP = 4, MAX_ITEMS = 6;
+  const MY_HP = 3, MAX_ITEMS = 6;
   // 칩: 금화를 연달아 직접 뒤집을수록 커짐(최대 3배), 딜러 하트 하나, 딜러를 이겼을 때(뒤 딜러일수록 큼), 남은 내 하트 하나
   const CHIP = { gold: 500, streakMax: 3, hit: 300, win: 500, heart: 200 };
 

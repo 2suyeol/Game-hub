@@ -52,7 +52,7 @@
   {
     "id": "voidlane",
     "title": "공허항로",
-    "desc": "탄을 피하면서 보스 셋을 쓰러뜨리세요.",
+    "desc": "탄을 피하면서 보스를 쓰러뜨리세요.",
     "path": "games/voidlane/index.html",
     "input": "controller",
     "hold": "side",
