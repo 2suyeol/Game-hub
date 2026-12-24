@@ -1,10 +1,18 @@
-"use strict";
+import {FlatView} from "./game-view-flat.js";
 /* 게임 센터용 화면 스크립트 (원래 display.js에서 서버·QR 연결 부분을 게임 센터 입력으로 바꿈)
    조준: 게임 센터가 보내는 조이콘 방향 값을 원래 motion.js의 행렬 계산으로 변환
    발사: A / 일시정지: B / 홈: + 길게 (게임 센터가 처리) */
 const $=id=>document.getElementById(id);
 const game=new OrbitGame();
-const view=new OrbitView($("gameCanvas"));
+// 3D가 끊기면(그래픽 장치 초기화, 3D를 못 쓰는 컴퓨터, 인터넷 끊김) 멈추지 않고 평면 화면으로 이어서 함
+const flat=new FlatView($("gameCanvas"));let solid=null,view=flat;
+try{if(window.OrbitView)view=solid=new OrbitView($("gameCanvas"));}catch(error){console.error("3D 화면을 쓸 수 없음:",error);}
+flat.show(view===flat);
+function useView(next){if(view===next)return;view=next;flat.show(next===flat);next.clearEffects();}
+function pickView(){
+  if(!solid||!solid.available)useView(flat);
+  else if(!["playing","countdown","paused"].includes(game.phase))useView(solid);      // 하던 판은 끝까지 같은 화면으로
+}
 const aimSmoother=new PhoneInput.AimSmoother(),timing=PhoneInput.timing;
 let shown=null,target=null,stopped=false,manualPaused=false,lastFrame=0,active=false,autoFire=true;
 // 입력 상태
@@ -93,7 +101,7 @@ Hub.on("form",d=>{
   recorded=true;game.needTutorial=true;updatePad(true);
 });
 Hub.on("formSkip",()=>{mine=null;recorded=true;game.needTutorial=true;updatePad(true);});
-Hub.on("exit",()=>{stopped=true;try{view.dispose();}catch{}});
+Hub.on("exit",()=>{stopped=true;try{solid?.dispose();}catch{}});
 
 /* 튜토리얼: 규칙은 game-engine.js, 여기서는 안내만 */
 const TUT=[
@@ -168,6 +176,8 @@ function gameUi(){
 
 function animate(now){
   if(stopped)return;
+  requestAnimationFrame(animate);           // 먼저 예약: 한 번 오류가 나도 화면이 멈추지 않음
+  pickView();
   const dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;lastFrame=now;
   moveByKeys(dt);
   // 마우스는 가만히 두어도 조준이 유지됨
@@ -190,7 +200,7 @@ function animate(now){
   }
   // 게임 센터 밖(개발 모드)에서 쓰던 일시정지 상태가 남지 않게, 게임이 끝나면 해제
   if(!["playing","countdown","paused"].includes(game.phase))manualPaused=false;
-  const blocked=manualPaused||document.hidden||view.available===false;
+  const blocked=manualPaused||document.hidden;
   const isFiring=active&&firing&&inputAge<timing.fireGrace+200;
   const freshAim=active&&inputAge<timing.fireGrace;
   $("aim").hidden=!active;
@@ -198,7 +208,7 @@ function animate(now){
   // 기록 입력 중에는 A로 재시작되지 않도록 발사 입력을 막음
   const holdForForm=game.phase==="over"&&!recorded;
   const events=game.tick(dt,{active,point:aimAt,firing:holdForForm?false:isFiring,freshAim,autoFire,fireCount:holdForForm?game.lastFireCount:fireCount,controllerVersion,aspect,blocked,
-    blockReason:view.available===false?"3D 그래픽 연결을 복구하는 중입니다.":manualPaused?(laptop?"X 키를":"B를")+" 누르면 이어서 진행합니다.":"조준을 기다리는 중입니다. 조이콘을 움직이면 자동으로 이어집니다."});
+    blockReason:manualPaused?(laptop?"X 키를":"B를")+" 누르면 이어서 진행합니다.":"조준을 기다리는 중입니다. 조이콘을 움직이면 자동으로 이어집니다."});
   if(before!=="over"&&game.phase==="over")recorded=!Hub.inHub;   // 새로 끝난 판 (게임 센터 밖에는 입력칸이 없음)
   if(game.phase==="countdown"&&before!=="countdown"&&before!=="paused")view.clearEffects();
   const real=!game.tut&&["countdown","playing","paused"].includes(game.phase);      // 연습이 아닌 본게임
@@ -210,8 +220,8 @@ function animate(now){
   $("aim").classList.toggle("is-firing",events.some(e=>e.type==="shot"));
   $("targetReadout").textContent=locked?"조준 완료!":game.phase==="playing"?"전방 목표 "+game.enemies.length+"대":"전방 스캔 중";
   $("rangeReadout").textContent=locked?"거리 "+Math.round(locked.distance)+" m · "+(autoFire?"자동 사격":"수동 사격"):"함대 전진 · 반시계 순항";
-  $("rendererError").hidden=view.available!==false;
-  view.draw(game,document.hidden?0:dt,aimAt);
+  gameUi();                                  // 점수와 안내는 3D보다 먼저: 그림에 문제가 생겨도 보이게
+  try{view.draw(game,document.hidden?0:dt,aimAt);}catch(error){if(view!==solid)throw error;console.error("3D 화면 오류:",error);solid=null;}
   if(view.navigation){
     const nav=view.navigation;
     for(const planet of nav.map){const dot=$("map-"+planet.id);dot.setAttribute("cx",planet.x);dot.setAttribute("cy",planet.y);}
@@ -219,7 +229,7 @@ function animate(now){
     $("voyageProgress").textContent=view.reduceMotion?"동작 줄이기 · 항로 정지":game.phase==="paused"?"일시정지 · 항로 대기":"항로 진행 "+Math.floor(nav.progress*100)+"%";
   }
   if(game.phase==="playing")Hub.activity();
-  gameUi();board();updatePad(false);requestAnimationFrame(animate);
+  board();updatePad(false);
 }
 /* 노려야 할 적 표시, 놓침 알림 */
 let alertUntil=0,alertTip=false;
@@ -243,9 +253,9 @@ function startOrResume(){
 $("startGame").addEventListener("click",startOrResume);
 $("autoFire").addEventListener("click",()=>{autoFire=!autoFire;$("autoFire").textContent=autoFire?"자동 사격 켜짐":"수동 사격";$("autoFire").setAttribute("aria-pressed",String(autoFire));});
 $("pauseGame").addEventListener("click",()=>{manualPaused=!manualPaused;});
-$("soundButton").addEventListener("click",()=>{try{const sound=view.toggleSound();$("soundButton").textContent=sound?"소리 끄기":"소리 켜기";$("soundButton").setAttribute("aria-pressed",String(sound));}catch{$("statusText").textContent="이 브라우저에서 소리를 켤 수 없습니다";}});
+$("soundButton").addEventListener("click",()=>{try{const sound=solid.toggleSound();$("soundButton").textContent=sound?"소리 끄기":"소리 켜기";$("soundButton").setAttribute("aria-pressed",String(sound));}catch{$("statusText").textContent="이 브라우저에서 소리를 켤 수 없습니다";}});
 document.addEventListener("visibilitychange",()=>{lastFrame=0;if(document.hidden)firing=false;});
-window.addEventListener("pagehide",()=>{stopped=true;try{view.dispose();}catch{}});
+window.addEventListener("pagehide",()=>{stopped=true;try{solid?.dispose();}catch{}});
 requestAnimationFrame(animate);
 window.focus();
 Hub.ready();

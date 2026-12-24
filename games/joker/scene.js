@@ -5,7 +5,7 @@
 (function(){
   const W = 480, H = 270, R = Rules, TAU = Math.PI * 2;
   const cv = document.getElementById('scene'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d', { willReadFrequently: true });
+  const KEEP = { willReadFrequently: true }, c = cv.getContext('2d', KEEP);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- 작은 그림(도트) ---------- */
@@ -22,12 +22,12 @@
     red:  ['............','...rrrrrr...','..rrwwwwrr..','.rrrrrrrrrr.','.rwrrwwrrwr.','.rwrwrrwrwr.','.rwrwrrwrwr.','.rwrrwwrrwr.','.rrrrrrrrrr.','..rrwwwwrr..','...RRRRRR...','............']
   };
   const sprites = {};
-  for (const k in MAPS){
+  function paintSprites(){ for (const k in MAPS){
     const m = MAPS[k], s = document.createElement('canvas'); s.width = m[0].length; s.height = m.length;
-    const x = s.getContext('2d');
+    const x = s.getContext('2d', KEEP);
     m.forEach((row, j) => [...row].forEach((ch, i) => { if (PAL[ch]){ x.fillStyle = PAL[ch]; x.fillRect(i, j, 1, 1); } }));
     sprites[k] = s;
-  }
+  } }
   function sprite(k, x, y, scale = 1){
     const s = sprites[k], w = Math.round(s.width * scale), h = Math.round(s.height * scale);
     c.drawImage(s, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
@@ -49,7 +49,7 @@
     x.restore();
   }
   function card(kind){
-    const s = document.createElement('canvas'); s.width = CW; s.height = CH; const x = s.getContext('2d');
+    const s = document.createElement('canvas'); s.width = CW; s.height = CH; const x = s.getContext('2d', KEEP);
     if (kind === 'back'){
       x.fillStyle = '#e8dcc0'; box(x, 0, 0, CW, CH, 5); x.fill(); x.fillStyle = '#5a1230'; box(x, 3, 3, CW - 6, CH - 6, 3); x.fill();
       x.save(); x.clip(); x.strokeStyle = '#8c2a4d'; x.lineWidth = 1.5;
@@ -70,7 +70,16 @@
     }
     return s;
   }
-  const CARD = { back: card('back'), gold: card('gold'), joker: card('joker') };
+  const CARD = {};
+  function paint(){ paintSprites(); for (const k of ['back', 'gold', 'joker']) CARD[k] = card(k); }
+  paint();
+  // 노트북의 그래픽 장치가 초기화되면(외부 화면 연결, 절전 등) 미리 그려 둔 카드·하트·아이템이 지워짐. 자주 살펴서 지워졌으면 다시 그림
+  let looked = 0;
+  function repair(ms){
+    if (Math.abs(ms - looked) < 200) return; looked = ms;
+    if (CARD.back.getContext('2d').getImageData(30, 30, 1, 1).data[3] && sprites.red.getContext('2d').getImageData(5, 5, 1, 1).data[3]) return;
+    paint(); if (Scene.onRepaint) Scene.onRepaint();
+  }
   // flip: 0이면 뒷면, 1이면 앞면. 가운데에서 폭이 0이 됨
   function drawCard(x, y, k, flip, joker, rot = 0, glow = 0){
     const front = flip > .5, sx = Math.max(.03, Math.abs(Math.cos(flip * Math.PI))), w = CW * k * sx, h = CH * k;
@@ -218,7 +227,7 @@
   let last = 0;
   function draw(ms){
     const t = ms / 1000, dt = Math.min(.05, t - last); last = t; const S = V.S;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1;
+    repair(ms); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1;
     room(t);
     if (V.shake > 0){ V.shake = Math.max(0, V.shake - dt * 14); if (!calm) c.translate((Math.random() - .5) * V.shake, (Math.random() - .5) * V.shake); }
     Idle.update(t, dt); const P = V.pose, j = V.tug ? Math.sin(ms / 28) * 4 : 0, show = V.rise > .02;

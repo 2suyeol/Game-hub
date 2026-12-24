@@ -255,7 +255,7 @@
   async function itemIntro(stage){
     const old = stage ? R.STAGES[stage - 1].pool : [], fresh = R.STAGES[stage].pool.filter(k => !old.includes(k));
     panel(`<h2>${stage ? '새 아이템이 나와요' : '아이템을 쓸 수 있어요'}</h2><div class="items">${fresh.map(k => `<div><canvas data-k="${k}" width="12" height="12"></canvas><b>${R.ITEMS[k].name}</b><span>${R.ITEMS[k].text}</span></div>`).join('')}</div><p><kbd>◀▶</kbd>로 골라 <kbd>A</kbd>로 써요. 여러 개 써도 내 차례는 그대로예요.\n딜러도 아이템을 씁니다.</p><p><kbd>A</kbd>계속</p>`);
-    $('panel').querySelectorAll('canvas').forEach(c => c.getContext('2d').drawImage(Scene.sprites[c.dataset.k], 0, 0));
+    icons();
     await ask('ok', INTRO_SEC); panel('');
   }
 
@@ -337,8 +337,12 @@
   clickPick($('pickDl'), () => { if (waiting && waiting.mode === 'turn'){ waiting.sel = 'dl'; paint(); confirmTurn(); } });
   clickPick($('pickMe'), () => { if (waiting && waiting.mode === 'turn'){ waiting.sel = 'me'; paint(); confirmTurn(); } });
 
+  function icons(){ $('panel').querySelectorAll('canvas').forEach(old => { const c = old.cloneNode(); old.replaceWith(c); c.getContext('2d').drawImage(Scene.sprites[c.dataset.k], 0, 0); }); }
+  Scene.onRepaint = icons;
+
   (function loop(now){
     if (scene === 'exit') return;
+    requestAnimationFrame(loop);                 // 먼저 예약: 한 번 오류가 나도 화면이 멈추지 않음
     const w = waiting;
     if (w && w.until){
       const left = (w.until - now) / 1000; $('fuse').hidden = w.mode !== 'turn'; $('fuse').firstElementChild.style.transform = `scaleX(${Math.max(0, left / w.sec)})`;
@@ -348,7 +352,7 @@
     const chips = S ? P(S.chips) : chipShown;
     if (chipShown !== chips){ const d = chips - chipShown; chipShown = Math.abs(d) < 8 ? chips : chipShown + d * .12; $('chipN').textContent = fmt(chipShown); }
     for (const id of ['dlName', 'meName', 'count']) $(id).style.opacity = 1 - V.dark;
-    Scene.draw(now); requestAnimationFrame(loop);
+    Scene.draw(now);
   })(performance.now());
 
   window.Joker = { get S(){ return S; }, get scene(){ return scene; }, get waiting(){ return waiting; }, get tutoring(){ return tutoring; }, start, menu, play };

@@ -29,8 +29,8 @@ export class OrbitView {
   constructor(canvas){
     this.canvas=canvas;this.effects=[];this.clock=0;this.sound=false;this.audio=null;this.available=true;
     this.reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+    this.renderer.setPixelRatio(Math.min(1,devicePixelRatio||1));     // 노트북 그래픽에 무리가 가지 않게
     this.renderer.setClearColor(0x030713);this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.4;
     this.scene=new THREE.Scene();this.scene.fog=new THREE.FogExp2(0x060d23,.003);

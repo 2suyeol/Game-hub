@@ -1118,7 +1118,9 @@ ROWS.carrier=fnRows(26,16,(x,y)=>{const nx=(x-13.5)/13,ny=(y-7.5)/7.2,e=nx*nx+ny
   if((y===3||y===12)&&x<6)return x<2?'g':'m';
   return null;});
 let SPR=null,BS=null,NEB=null,PLANET=null,STARS=null;
-function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+// 그래픽 장치가 초기화되면 미리 그려 둔 그림이 지워지므로, 돌아왔을 때 한꺼번에 다시 그림
+let regfx=0;function redoGfx(){clearTimeout(regfx);regfx=setTimeout(initGfx,120);}
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;c.addEventListener('contextrestored',redoGfx);return c;}
 function buildSprite(rows,sc){
   const h=rows.length,w=rows[0].length,c=mk(w*sc,h*sc),g=c.getContext('2d');
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const col=PAL[rows[y][x]];if(col){g.fillStyle=col;g.fillRect(x*sc,y*sc,sc,sc);}}
@@ -2325,6 +2327,7 @@ function frame(ts){
   render();
 }
 initGfx();
+if(ctx)cv.addEventListener('contextrestored',redoGfx);
 toTitle();
 if(!HEADLESS&&window.requestAnimationFrame)requestAnimationFrame(frame);
 

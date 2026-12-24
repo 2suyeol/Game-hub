@@ -33,7 +33,7 @@ button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;color:inher
 @media(max-height:760px) and (min-width:801px){.setup{padding:18px;top:108px;max-height:calc(100svh - 164px)}.setup h2{margin:12px 0}.setup .connect-row{margin:14px 0}.setup ol{margin:12px 0;font-size:.875rem;line-height:1.6}.setup .notice{margin:10px 0;padding:8px 10px;font-size:.8125rem}.setup .reset-button{margin-top:0;min-height:38px;padding:7px 10px}.game-card{padding:26px}.game-card h1{margin:12px 0 16px}.game-card .result-stats{gap:8px;margin-bottom:16px}.result-stats>div{padding:10px 8px}}
 
 .tut-panel{position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:6;display:flex;gap:1.2em;align-items:center;padding:10px 26px;font-size:clamp(1.1rem,2.6vh,2rem);font-weight:750;white-space:pre;pointer-events:none;border-radius:99px;background:#0d1b2be8}.tut-panel[hidden]{display:none}.tut-panel small{font-size:.75em;color:var(--muted)}
-#gameCanvas{cursor:none}
+#gameCanvas,#flatCanvas{cursor:none}#flatCanvas{position:absolute;inset:0;width:100%;height:100%}
 
 /* 처음 하는 사람을 위한 안내: 하는 법 3줄, 연습 단계, 노려야 할 적 표시, 놓침 알림 */
 .how{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:10px;text-align:left}.how[hidden]{display:none}
