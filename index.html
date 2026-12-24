@@ -150,7 +150,11 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 #padForm.door .err{width:fit-content;margin:calc(-1*var(--u)) auto 0;padding:.1em 1em 0;border-radius:99px;color:#fff;background:var(--coral)}
 #padForm.door .err:empty{visibility:hidden}
 
-/* 지금 하는 사람: 학번과 남은 기회 */
+/* 지금 하는 사람: 왼쪽 위에 지금까지의 점수, 오른쪽 위에 학번과 남은 기회 */
+#mine{width:fit-content;margin-top:calc(1.2*var(--u));font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+#mine > span{font-size:calc(2.6*var(--u))}
+#mine b{display:block;font-family:var(--display);font-weight:400;font-size:calc(6.2*var(--u));line-height:1.1;color:var(--lantern);white-space:nowrap}
+#mine p{display:flex;justify-content:space-between;gap:calc(2.4*var(--u));font-size:calc(2.2*var(--u));line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
 #me{display:grid;justify-items:end;gap:calc(.9*var(--u));margin-top:calc(1.4*var(--u))}
 #me span{font-size:calc(2.6*var(--u));font-weight:700}
 #me b{font-family:var(--display);font-weight:400;font-size:calc(5*var(--u));line-height:1;letter-spacing:.04em}
@@ -227,7 +231,7 @@ header .hidBtn{font-size:calc(1.9*var(--u));padding:calc(.8*var(--u)) calc(1.8*v
 <div id="home" class="waiting">
   <div id="bg" aria-hidden="true"><div id="table"></div><div class="felt"></div><div class="lamp"></div></div>
   <header>
-    <div class="status"><span class="dot" id="dot"></span><span id="statusText">준비 중</span><button class="hidBtn" id="hidTop" type="button" hidden>오른쪽 연결</button></div>
+    <div><div class="status"><span class="dot" id="dot"></span><span id="statusText">준비 중</span><button class="hidBtn" id="hidTop" type="button" hidden>오른쪽 연결</button></div><div id="mine" hidden></div></div>
     <div id="sign"><svg id="bulbs" aria-hidden="true"></svg><h1 id="brand">카지노</h1></div>
     <div class="side"><div class="when"><span id="date"></span><span id="clock">--:--</span></div><div id="me" hidden></div></div>
   </header>
@@ -444,8 +448,13 @@ function signIn(sid){
 }
 function signOut(){ me = ''; drawMe(); select(0); showDoor(); }
 function drawMe(){
-  const box = $('#me'); box.hidden = $('#other').hidden = !me;
-  if (me) box.innerHTML = `<b>${me}</b>${chipRow(Turns.left(me))}<span>남은 기회 ${Turns.left(me)}번</span>`;
+  const box = $('#me'), mine = $('#mine'); box.hidden = mine.hidden = $('#other').hidden = !me;
+  if (!me) return;
+  box.innerHTML = `<b>${me}</b>${chipRow(Turns.left(me))}<span>남은 기회 ${Turns.left(me)}번</span>`;
+  const { plays, sum } = Turns.total(me);
+  mine.replaceChildren(make('span', '', '내 점수'), make('b', '', sum.toLocaleString() + '점'), ...plays.map(r => {
+    const p = make('p'); p.append(make('span', '', titleOf(r.game)), make('span', '', r.score.toLocaleString())); return p;
+  }));
 }
 /* 카드를 나눠 주며 홈 화면이 나타남 */
 function deal(){ const h = $('#home'); h.classList.remove('entered'); void h.offsetWidth; h.classList.add('entered'); if (games.length) select(sel); }
@@ -460,6 +469,7 @@ function finish(o, data){
   const wait = n => { const row = mine(); if (current !== g) return; row || n > 20 ? showDone(g, row, o.big) : setTimeout(wait, 50, n + 1); };
   wait(0);
 }
+const titleOf = id => (games.find(g => g.id === id) || { title: id }).title;
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /* 결과 화면을 채우고 띄움. mine 왼쪽의 큰 점수, list 오른쪽 목록, say 아래에 나올 줄들, go A를 누르면 */
 function showOver(kind, mine, list, say, go){
@@ -493,8 +503,8 @@ function showSum(){
   const { plays, sum } = Turns.total(me), mine = make('div', 'mine'), list = make('ol');
   mine.append(make('h2', '', `${me} 총점`), make('div', 'score', sum.toLocaleString() + '점'));
   for (let i = 0; i < Turns.max; i++){
-    const r = plays[i], g = r && games.find(g => g.id === r.game), li = make('li', r ? '' : 'none');
-    li.append(make('i', '', i + 1), make('span', '', r ? g ? g.title : r.game : '기록 없음'), make('span', '', (r ? r.score : 0).toLocaleString())); list.append(li);
+    const r = plays[i], li = make('li', r ? '' : 'none');
+    li.append(make('i', '', i + 1), make('span', '', r ? titleOf(r.game) : '기록 없음'), make('span', '', (r ? r.score : 0).toLocaleString())); list.append(li);
   }
   showOver('sum', mine, list, [make('div', 'say', '기회를 전부 소진하였습니다')], '처음 화면으로');
 }
